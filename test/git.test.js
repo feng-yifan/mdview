@@ -173,7 +173,7 @@ test('GET /api/history 返回提交（新→旧、条数、字段正确）', asy
   assert.match(latest.sha, /^[0-9a-f]{40}$/);
   assert.equal(latest.author, 'Test User');
   assert.equal(latest.authorEmail, 'test@example.com');
-  assert.match(latest.date, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}$/);
+  assert.match(latest.date, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:[+-]\d{2}:\d{2}|Z)$/);
 });
 
 // ---- /api/commit-diff ----
