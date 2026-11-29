@@ -1,0 +1,277 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+function readWeb(name) {
+  return readFileSync(new URL(`../web/${name}`, import.meta.url), 'utf8');
+}
+
+test('web/index.html: 含左右分隔条标记', () => {
+  const html = readWeb('index.html');
+  assert.match(html, /id="resizer-left"/);
+  assert.match(html, /id="resizer-right"/);
+  assert.match(html, /role="separator"/);
+  assert.match(html, /aria-orientation="vertical"/);
+});
+
+test('web/app.css: 含自定义属性与分隔条样式', () => {
+  const css = readWeb('app.css');
+  assert.match(css, /var\(--sidebar-w/);
+  assert.match(css, /var\(--toc-w/);
+  assert.match(css, /\.resizer/);
+  assert.match(css, /body\.is-resizing/);
+});
+
+test('web/app.js: 含宽度持久化键', () => {
+  const js = readWeb('app.js');
+  assert.match(js, /mdview\.sidebarWidth/);
+  assert.match(js, /mdview\.tocWidth/);
+});
+
+test('web/index.html: header 内含视图切换与上下文插槽、diff/历史容器', () => {
+  const html = readWeb('index.html');
+  assert.match(html, /class="topbar"[\s\S]*class="view-switch"/);
+  assert.match(html, /class="topbar"[\s\S]*id="op-context"/);
+  assert.match(html, /id="op-primary"/);
+  assert.match(html, /id="op-nav"/);
+  const navPos = html.indexOf("id=\"op-nav\"");
+  const primaryPos = html.indexOf("id=\"op-primary\"");
+  assert.ok(navPos >= 0 && primaryPos > navPos, "#op-nav 应在 #op-primary 之前");
+  assert.match(html, /class="view-switch"/);
+  assert.match(html, /role="group"/);
+  assert.match(html, /aria-label="切换文档视图"/);
+  assert.match(html, /data-view="preview"/);
+  assert.match(html, /data-view="diff"/);
+  assert.match(html, /data-view="history"/);
+  assert.match(html, /aria-pressed=/);
+  assert.match(html, /id="diff-panel"/);
+  assert.match(html, /id="history-panel"/);
+  assert.match(html, /id="commit-diff"/);
+  assert.doesNotMatch(html, /id="history-list"/);
+  assert.doesNotMatch(html, /content-toolbar/);
+});
+
+test('web/app.js: 含 header 上下文两槽与历史提交选择器', () => {
+  const js = readWeb('app.js');
+  assert.match(js, /op-context|opContext/);
+  assert.match(js, /op-primary|opPrimary/);
+  assert.match(js, /op-nav|opNav/);
+  assert.match(js, /history-select/);
+  assert.match(js, /renderHistorySelector/);
+  assert.match(js, /buildDiffNav/);
+  assert.match(js, /formatOption/);
+  assert.match(js, /commit\.author/);
+  assert.match(js, /commit\.date/);
+});
+
+test('web/app.css: 含 header 视图切换/上下文插槽样式', () => {
+  const css = readWeb('app.css');
+  assert.match(css, /\.topbar \.view-switch/);
+  assert.match(css, /\.op-context/);
+  assert.match(css, /\.op-primary/);
+  assert.match(css, /\.op-nav/);
+  assert.match(css, /\.history-select\s*\{[\s\S]*?(width:\s*100%|min-width:\s*260px)/);
+  assert.doesNotMatch(css, /\.content-toolbar/);
+  assert.doesNotMatch(css, /\.history-layout/);
+  assert.doesNotMatch(css, /\.history-commit/);
+});
+
+test('web/app.js: 含 diff / 历史 / 提交 diff 接口与视图模式键', () => {
+  const js = readWeb('app.js');
+  assert.match(js, /\/api\/diff/);
+  assert.match(js, /\/api\/history/);
+  assert.match(js, /\/api\/commit-diff/);
+  assert.match(js, /viewMode/);
+  assert.match(js, /selectedCommit/);
+  assert.match(js, /renderHtmlDiff/);
+  assert.match(js, /oldHtml/);
+  assert.match(js, /newHtml/);
+});
+
+test('web/app.js: 含两块的增/减差异（删除块 + 新增块）', () => {
+  const js = readWeb('app.js');
+  assert.match(js, /diffSides/);
+  assert.match(js, /diffContainerSides/);
+  assert.match(js, /alignChangeUnits/);
+  assert.match(js, /diff-del-block/);
+  assert.match(js, /diff-add-block/);
+});
+
+test('web/app.js: 含块内变化词的词级强高亮', () => {
+  const js = readWeb('app.js');
+  assert.match(js, /diff-token-add/);
+  assert.match(js, /diff-token-del/);
+  assert.match(js, /tokenizeInline/);
+  assert.match(js, /isPureTextBlock/);
+});
+
+test('web/app.js: 含变更导航', () => {
+  const js = readWeb('app.js');
+  assert.match(js, /diff-nav/);
+  assert.match(js, /diff-nav-btn/);
+  assert.match(js, /diff-change-active/);
+});
+
+test('web/app.js: 不含源码式统一 diff 或旧高亮/徽标残留', () => {
+  const js = readWeb('app.js');
+  assert.doesNotMatch(js, /function renderDiff\b/);
+  assert.doesNotMatch(js, /diffLineRow/);
+  assert.doesNotMatch(js, /diffMetaRow/);
+  assert.doesNotMatch(js, /info\.diff\b/);
+  assert.doesNotMatch(js, /diff-add-hl|diff-del-hl|diff-hl-add|diff-hl-del|diff-hl-block-add|diff-hl-block-del/);
+  assert.doesNotMatch(js, /diff-item-add|diff-item-del|diff-item-marker|diff-badge/);
+  assert.doesNotMatch(js, /diff-block-add|diff-block-del|diff-block-mod/);
+});
+
+test('web/app.css: 含两块样式、词级强高亮与明暗令牌', () => {
+  const css = readWeb('app.css');
+  assert.match(css, /\.diff-del-block/);
+  assert.match(css, /\.diff-add-block/);
+  assert.match(css, /\.diff-token-add/);
+  assert.match(css, /\.diff-token-del/);
+  assert.match(css, /--diff-add-hl-bg/);
+  assert.match(css, /--diff-del-hl-bg/);
+  assert.match(css, /--surface:/);
+  assert.match(css, /--accent:/);
+  assert.match(css, /prefers-color-scheme: dark/);
+  assert.match(css, /\[data-theme="dark"\]/);
+});
+
+test('web/app.css: 含变更导航样式且无删除线', () => {
+  const css = readWeb('app.css');
+  assert.match(css, /\.diff-nav\b/);
+  assert.match(css, /\.diff-nav-btn/);
+  assert.match(css, /\.diff-change-active/);
+  assert.doesNotMatch(css, /line-through/);
+  assert.doesNotMatch(css, /\.diff-add-hl|\.diff-del-hl|\.diff-hl-add|\.diff-hl-del|\.diff-hl-block/);
+});
+
+test('web/app.js: 含按更改后内容重建右侧目录', () => {
+  const js = readWeb('app.js');
+  assert.match(js, /buildTocFromHtml/);
+  assert.match(js, /findHeadingById/);
+});
+
+test('web/app.css: token 无水平间隙且 diff 列表紧凑', () => {
+  const css = readWeb('app.css');
+  assert.match(css, /\.diff-token-del\s*\{[\s\S]*?padding:\s*0[\s;}]/);
+  assert.match(css, /\.diff-token-add\s*\{[\s\S]*?padding:\s*0[\s;}]/);
+  assert.doesNotMatch(css, /padding:\s*0\s+0\.12em/);
+  assert.match(css, /\.diff-blocks li > p\s*\{\s*margin:\s*0/);
+  assert.match(css, /\.diff-blocks ul,/);
+  assert.match(css, /\.diff-blocks li \+ li/);
+});
+
+test('web/index.html: 移除面包屑与页脚、实时状态置于侧栏底部', () => {
+  const html = readWeb('index.html');
+  assert.doesNotMatch(html, /id="breadcrumb"/);
+  assert.doesNotMatch(html, /footer-meta/);
+  assert.doesNotMatch(html, /class="page-footer"/);
+  assert.match(html, /class="sidebar-foot"/);
+  const sideStart = html.indexOf('class="sidebar"');
+  const sideEnd = html.indexOf("</aside>", sideStart);
+  const live = html.indexOf('id="live-status"');
+  assert.ok(sideStart >= 0 && sideEnd > sideStart && live > sideStart && live < sideEnd, '#live-status 应位于 aside.sidebar 内');
+});
+
+test('web/app.js: diff 不再渲染状态 chip / 提交头部 / 面包屑页脚', () => {
+  const js = readWeb('app.js');
+  assert.doesNotMatch(js, /diff-status-/);
+  assert.doesNotMatch(js, /DIFF_STATUS_LABELS/);
+  assert.doesNotMatch(js, /function diffStatusMeta/);
+  assert.doesNotMatch(js, /commit-head/);
+  assert.doesNotMatch(js, /function renderBreadcrumb/);
+  assert.doesNotMatch(js, /function updateFooter/);
+});
+
+test('web/app.js: 非预览模式隐藏 .doc-head 标题避免与正文 H1 重复', () => {
+  const js = readWeb('app.js');
+  assert.match(js, /els\.docHead\.hidden\s*=\s*!preview/);
+  assert.match(js, /docHead:\s*document\.querySelector\("\.doc-head"\)/);
+});
+
+test('web/app.js: diff 不精简内容（容器内相等子项两侧保留）', () => {
+  const js = readWeb('app.js');
+  assert.match(js, /function diffSides\(oldNodes, newNodes\) \{/);
+  assert.match(js, /function diffContainerSides\(oldContainer, newContainer\) \{/);
+  assert.match(js, /delNodes\.push\(cloneFull\(oldList\[group\.oldIndex\], false\)\)/);
+  assert.match(js, /addNodes\.push\(cloneFull\(newList\[group\.newIndex\], true\)\)/);
+  assert.doesNotMatch(js, /CONTEXT_CONTAINERS/);
+  assert.doesNotMatch(js, /keepAll/);
+});
+
+test('web/app.css: diff 引用末段无底部外边距（避免多余空白）', () => {
+  const css = readWeb('app.css');
+  assert.match(
+    css,
+    /\.diff-blocks blockquote > :last-child,\s*\.diff-blocks blockquote p:last-of-type\s*\{\s*margin-bottom: 0;/
+  );
+});
+
+test('web/app.js: 纯增删块不高亮纯空白文本节点（避免引用/列表多余空行）', () => {
+  const js = readWeb('app.js');
+  assert.match(js, /if \(!text \|\| !text\.trim\(\)\) continue;/);
+});
+
+test('web/app.css: 提交选择器自适应宽度，避免把顶栏控件挤到下一行', () => {
+  const css = readWeb('app.css');
+  // .op-context 不再按内容宽度撑开（flex-basis: 0），改为占满剩余空间
+  assert.match(css, /\.op-context\s*\{[^}]*flex:\s*1 1 0;/);
+  assert.doesNotMatch(css, /\.op-context\s*\{[^}]*flex:\s*1 1 auto;/);
+  // 提交下拉可收缩，宽度随容器自适应
+  assert.match(css, /\.history-select\s*\{[^}]*min-width:\s*0/);
+});
+
+test('web/app.js: 工作树选项点击切换时把当前文件路径带过去', () => {
+  const js = readWeb('app.js');
+  // 切换到不同工作树时传入当前路径，避免 loadWorktree 回退到默认文件（README.md）
+  assert.match(js, /selectWorktree\(\s*worktree\.id\s*,\s*\{\s*path:\s*state\.currentPath\s*\}\s*\)/);
+  // 不得再出现只传 id 的旧调用形态
+  assert.doesNotMatch(js, /selectWorktree\(\s*worktree\.id\s*\)/);
+});
+
+test('web/app.js: 含行内标记的块也做词级高亮（保留行内结构）', () => {
+  const js = readWeb('app.js');
+  // 新增的三个内联 token 辅助函数必须存在
+  assert.match(js, /function buildInlineTokens\(/);
+  assert.match(js, /function inlineElSignature\(/);
+  assert.match(js, /function buildInlineSideFragment\(/);
+  // renderTokenSide 必须调用新的内联侧片段生成器
+  assert.match(js, /function renderTokenSide\(oldNode, newNode, side\) \{[\s\S]*?buildInlineSideFragment\(oldNode, newNode, side\)/);
+  // renderTokenSide 不得再出现「非纯文本即整块克隆」的提前返回
+  assert.doesNotMatch(
+    js,
+    /if \(!isPureTextBlock\(oldNode\) \|\| !isPureTextBlock\(newNode\)\)\s*\{\s*return cloneFull/
+  );
+});
+
+/* ---------- 静态站点导出（mdview build） ---------- */
+
+test('web/static-runtime.js: 存在并实现 API 静态重定向与 base64url', () => {
+  const runtime = readWeb('static-runtime.js');
+  assert.ok(runtime.length > 0, 'web/static-runtime.js 应为非空文件');
+  assert.match(runtime, /__MDVIEW_STATIC__/);
+  assert.match(runtime, /api\/doc\//);
+  assert.match(runtime, /base64url|b64url/);
+  assert.match(runtime, /EventSource/);
+  // 静态模式下 diff / history / commit-diff 走合成 JSON 兜底
+  assert.match(runtime, /commit-diff/);
+  assert.match(runtime, /new Response\(/);
+});
+
+test('web/app.js: 含静态模式守卫与查询参数路由', () => {
+  const js = readWeb('app.js');
+  assert.match(js, /__MDVIEW_STATIC__/);
+  assert.match(js, /const STATIC\b/);
+  assert.match(js, /is-static/);
+  // readRoute/writeRoute 在静态模式改用 ?doc= 查询参数路由
+  assert.match(js, /\?doc=/);
+  assert.match(js, /searchParams|URLSearchParams/);
+});
+
+test('web/app.css: 含 body.is-static 隐藏本地功能样式', () => {
+  const css = readWeb('app.css');
+  assert.match(css, /body\.is-static/);
+  assert.match(css, /body\.is-static\s+\.view-switch/);
+  assert.match(css, /body\.is-static\s+#wt-select/);
+});

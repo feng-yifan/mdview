@@ -1,0 +1,10 @@
+node_modules/
+dist/
+build/
+out/
+coverage/
+.cache/
+.DS_Store
+*.log
+.agents/
+.idea/

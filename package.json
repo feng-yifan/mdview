@@ -1,0 +1,63 @@
+{
+  "name": "@feng-yifan/mdview",
+  "version": "0.3.3",
+  "description": "Local Markdown browser: render every Markdown file in a project as a styled HTML site, with directory-tree navigation and Git worktree switching.",
+  "type": "module",
+  "bin": {
+    "mdview": "bin/mdview.js"
+  },
+  "main": "src/server.js",
+  "exports": {
+    ".": "./src/server.js",
+    "./worktrees": "./src/worktrees.js",
+    "./scan": "./src/scan.js",
+    "./render": "./src/render.js"
+  },
+  "files": [
+    "bin",
+    "src",
+    "web",
+    "docs/api-contract.md",
+    "README.md",
+    "README.en.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test --test-timeout=120000 test/",
+    "build:site": "node bin/mdview.js build",
+    "build:vendor": "node scripts/build-vendor.mjs",
+    "release": "npm version patch && git push origin main && git push origin --tags"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "markdown",
+    "viewer",
+    "git-worktree",
+    "documentation",
+    "cli"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/feng-yifan/mdview.git"
+  },
+  "homepage": "https://github.com/feng-yifan/mdview#readme",
+  "bugs": {
+    "url": "https://github.com/feng-yifan/mdview/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "chokidar": "^6.0.0",
+    "highlight.js": "^11.12.0",
+    "marked": "^18.2.0",
+    "mermaid": "^12.3.0",
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}

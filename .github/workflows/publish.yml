@@ -1,0 +1,42 @@
+name: Publish to npm
+
+on:
+  push:
+    tags:
+      - '[0-9]*.[0-9]*.[0-9]*'   # 裸版本标签（如 0.3.3），v 开头不会触发
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write                # 用于 npm provenance
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: 'https://registry.npmjs.org'
+          cache: npm
+
+      - name: 升级 npm（trusted publishing 需要 >= 11.5.1）
+        run: npm install -g npm@latest
+
+      - run: npm ci
+
+      - run: npm test
+
+      - name: 校验标签与版本一致（禁止 v 前缀）
+        if: github.event_name == 'push'
+        run: |
+          V="$(node -p "require('./package.json').version")"
+          if [ "$GITHUB_REF_NAME" != "$V" ]; then
+            echo "标签 '$GITHUB_REF_NAME' 与 package.json 版本 '$V' 不一致" >&2
+            exit 1
+          fi
+
+      - name: 发布到 npm（OIDC 信任发布，无需 token）
+        run: npm publish --access public --provenance

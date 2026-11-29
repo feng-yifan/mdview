@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="light dark" />
+  <title>mdview</title>
+  <!-- 代码高亮主题：默认跟随系统；app.js 会根据手动主题改写 media 属性 -->
+  <link rel="stylesheet" id="hljs-theme-light" href="/vendor/highlight-light.css" media="(prefers-color-scheme: light)" />
+  <link rel="stylesheet" id="hljs-theme-dark" href="/vendor/highlight-dark.css" media="(prefers-color-scheme: dark)" />
+  <link rel="stylesheet" href="/app.css" />
+  <script defer src="/vendor/highlight.min.js"></script>
+  <script defer src="/vendor/mermaid.min.js"></script>
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#doc-body">跳到正文</a>
+
+  <header class="topbar">
+    <button id="sidebar-toggle" class="icon-button icon-only" type="button" aria-label="显示目录" aria-controls="sidebar" aria-expanded="false">☰</button>
+
+    <a class="brand" id="brand" href="/" aria-label="mdview 首页">
+      <span class="brand-mark" aria-hidden="true">M</span>
+      <span class="brand-title" id="app-title">mdview</span>
+    </a>
+
+    <div class="view-switch" role="group" aria-label="切换文档视图">
+      <button type="button" class="view-tab" data-view="preview" aria-pressed="true">预览</button>
+      <button type="button" class="view-tab" data-view="diff" aria-pressed="false">未提交变更</button>
+      <button type="button" class="view-tab" data-view="history" aria-pressed="false">历史</button>
+    </div>
+
+    <div id="op-context" class="op-context" aria-live="polite" hidden>
+      <div id="op-nav" class="op-nav"></div>
+      <div id="op-primary" class="op-primary"></div>
+    </div>
+
+    <div class="topbar-controls">
+      <div class="wt-select" id="wt-select">
+        <button id="wt-button" class="wt-button" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="wt-menu" aria-label="切换工作树">
+          <span class="wt-icon" aria-hidden="true">⑂</span>
+          <span id="wt-label" class="wt-label">加载中…</span>
+          <span id="wt-count" class="wt-badge">0 个工作树</span>
+          <span class="wt-caret" aria-hidden="true">▾</span>
+        </button>
+        <div id="wt-menu" class="wt-menu" role="listbox" aria-label="工作树列表" hidden></div>
+      </div>
+
+      <div class="filter-wrap">
+        <label class="sr-only" for="tree-filter">过滤目录树</label>
+        <input id="tree-filter" class="filter-input" type="search" placeholder="过滤文件…" autocomplete="off" spellcheck="false" aria-label="过滤目录树" />
+      </div>
+
+      <button id="theme-toggle" class="icon-button" type="button" aria-label="切换主题" title="切换主题">
+        <span id="theme-icon" class="theme-icon" aria-hidden="true"></span>
+        <span id="theme-label" class="theme-label">跟随设备</span>
+      </button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar" id="sidebar" aria-label="目录树">
+      <div class="sidebar-head">
+        <span class="sidebar-title">目录</span>
+        <span id="tree-count" class="tree-total"></span>
+      </div>
+      <nav id="tree" class="tree" aria-label="Markdown 文件目录树"></nav>
+      <div class="sidebar-foot">
+        <span id="live-status" class="live-status" data-state="idle">实时更新未连接</span>
+      </div>
+    </aside>
+
+    <div class="resizer resizer-left" id="resizer-left" role="separator" aria-orientation="vertical" tabindex="0" aria-label="调整目录树宽度" aria-valuemin="200" aria-valuemax="520" aria-valuenow="286"></div>
+
+    <main class="content" id="main" tabindex="-1">
+      <article class="doc" id="doc" aria-labelledby="doc-title">
+        <header class="doc-head">
+          <h1 id="doc-title" class="doc-title"></h1>
+        </header>
+
+        <div id="frontmatter" class="frontmatter"></div>
+        <div id="doc-body" class="markdown-body"></div>
+
+        <section id="diff-panel" class="view-panel diff-panel" role="region" aria-label="未提交变更差异" hidden></section>
+
+        <section id="history-panel" class="view-panel history-panel" role="region" aria-label="文件 Git 历史" hidden>
+          <div id="commit-diff" class="commit-diff" role="region" aria-label="提交差异"></div>
+        </section>
+      </article>
+
+      <div id="doc-state" class="doc-state" role="status" aria-live="polite"></div>
+    </main>
+
+    <div class="resizer resizer-right" id="resizer-right" role="separator" aria-orientation="vertical" tabindex="0" aria-label="调整本页目录宽度" aria-valuemin="160" aria-valuemax="460" aria-valuenow="248"></div>
+
+    <aside class="toc-rail" id="toc-rail" aria-label="本页大纲">
+      <div class="toc-inner">
+        <div class="toc-title">本页目录</div>
+        <nav id="toc" class="toc" aria-label="本页大纲"></nav>
+        <p id="toc-empty" class="toc-empty" hidden>本页无目录</p>
+      </div>
+    </aside>
+  </div>
+
+  <noscript><p class="noscript">mdview 需要启用 JavaScript 才能浏览文档。</p></noscript>
+</body>
+</html>
