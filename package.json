@@ -23,7 +23,7 @@
     "LICENSE"
   ],
   "scripts": {
-    "test": "node --test --test-timeout=120000 test/",
+    "test": "node --test --test-timeout=120000 test/*.test.js",
     "build:site": "node bin/mdview.js build",
     "build:vendor": "node scripts/build-vendor.mjs",
     "release": "npm version patch && git push origin main && git push origin --tags"
