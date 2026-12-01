@@ -357,6 +357,7 @@ function onWtMenuKeydown(event) {
 }
 
 async function selectWorktree(id, options = {}) {
+  if (id !== state.worktreeId) saveCurrentScroll();
   if (id === state.worktreeId) {
     if (options.path) {
       await openDoc(options.path, {
@@ -832,6 +833,7 @@ async function openDoc(path, options = {}) {
   if (VIEW_MODES.includes(opts.view)) state.viewMode = opts.view;
   state.selectedCommit = opts.commit != null ? opts.commit : null;
 
+  saveCurrentScroll();
   state.currentPath = path;
   selectedByWorktree.set(worktreeId, path);
   expandAncestors(path);
@@ -847,7 +849,8 @@ async function openDoc(path, options = {}) {
     if (seq !== docSeq) return;
     if (state.worktreeId !== worktreeId || state.currentPath !== path) return;
     state.doc = doc;
-    renderDoc(doc);
+    const savedScroll = readSavedScroll(worktreeId, path);
+    renderDoc(doc, savedScroll == null ? undefined : savedScroll);
     applyViewData();
     // 静态托管首屏深链：文档渲染后按 URL 锚点（#id）滚动到对应小节。
     if (STATIC && window.location.hash) {
@@ -868,6 +871,58 @@ function topbarHeight() {
 
 function syncTopbarHeightVar() {
   document.documentElement.style.setProperty("--topbar-h", `${topbarHeight()}px`);
+}
+
+function scrollKey(worktreeId, path) {
+  return `mdview:scroll:v1:${worktreeId}:${encodeURIComponent(path)}`;
+}
+
+function readSavedScroll(worktreeId, path) {
+  if (worktreeId == null || !path) return null;
+  try {
+    const raw = window.sessionStorage.getItem(scrollKey(worktreeId, path));
+    if (raw == null) return null;
+    const n = Number(raw);
+    return Number.isFinite(n) ? n : null;
+  } catch (err) {
+    return null;
+  }
+}
+
+function saveCurrentScroll() {
+  const path = state.currentPath;
+  if (!path || state.worktreeId == null) return;
+  try {
+    window.sessionStorage.setItem(scrollKey(state.worktreeId, path), String(Math.round(window.scrollY)));
+  } catch (err) {
+    /* 隐私模式等忽略 */
+  }
+}
+
+let scrollSavePending = false;
+function scheduleSaveCurrentScroll() {
+  if (scrollSavePending) return;
+  scrollSavePending = true;
+  window.requestAnimationFrame(() => {
+    scrollSavePending = false;
+    saveCurrentScroll();
+  });
+}
+
+function scrollToSaved(target) {
+  if (!Number.isFinite(target) || target <= 0) {
+    window.scrollTo(0, 0);
+    return;
+  }
+  let tries = 0;
+  const attempt = () => {
+    window.scrollTo(0, target);
+    tries += 1;
+    if (tries < 6 && Math.abs(window.scrollY - target) > 2) {
+      window.setTimeout(attempt, 60);
+    }
+  };
+  window.requestAnimationFrame(attempt);
 }
 
 async function reloadCurrentDoc() {
@@ -909,10 +964,7 @@ function renderDoc(doc, scrollTop) {
   applyViewChrome();
 
   if (typeof scrollTop === "number") {
-    const target = scrollTop;
-    window.requestAnimationFrame(() => {
-      window.scrollTo(0, target);
-    });
+    scrollToSaved(scrollTop);
   } else {
     window.scrollTo(0, 0);
   }
@@ -2794,6 +2846,7 @@ function bindEvents() {
   window.addEventListener(
     "scroll",
     () => {
+      scheduleSaveCurrentScroll();
       if (!tocHeadings.length || tocScrollPending) return;
       tocScrollPending = true;
       window.requestAnimationFrame(() => {
@@ -2849,6 +2902,11 @@ function bindEvents() {
 
 function boot() {
   cacheEls();
+  try {
+    if ("scrollRestoration" in window.history) window.history.scrollRestoration = "manual";
+  } catch (err) {
+    /* ignore */
+  }
   syncTopbarHeightVar();
   const topbarEl = document.querySelector(".topbar");
   if (topbarEl && typeof ResizeObserver === "function") {

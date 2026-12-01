@@ -297,3 +297,17 @@ test('web/app.css: .content 主规则不再自建滚动、body 主规则不再�
   assert.match(css, /body\s*\{[^}]*min-height:\s*100vh/);
   assert.doesNotMatch(css, /(?<!min-)height:\s*100vh/);
 });
+
+test('web/app.js: 用 sessionStorage 记住并恢复每个文档的滚动位置', () => {
+  const js = readWeb('app.js');
+  // 依赖 sessionStorage 做按文档的滚动位置记忆
+  assert.match(js, /sessionStorage/);
+  // 三个核心工具函数
+  assert.match(js, /function saveCurrentScroll\s*\(/);
+  assert.match(js, /function readSavedScroll\s*\(/);
+  assert.match(js, /function scrollToSaved\s*\(/);
+  // 关闭浏览器原生滚动恢复，改为手动控制
+  assert.match(js, /scrollRestoration\s*=\s*["']manual["']/);
+  // openDoc 渲染前读取本档已保存的滚动位置
+  assert.match(js, /readSavedScroll\(\s*worktreeId\s*,\s*path\s*\)/);
+});
