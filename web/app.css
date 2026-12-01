@@ -1169,7 +1169,7 @@ body.is-resizing {
   right: auto;
   width: max-content;
   min-width: 220px;
-  max-width: min(90vw, 560px);
+  max-width: min(92vw, 760px);
   z-index: var(--z-menu);
   max-height: min(60vh, 440px);
   overflow-y: auto;
@@ -1186,7 +1186,6 @@ body.is-resizing {
 
 .history-option {
   display: block;
-  width: 100%;
   padding: 6px var(--space-2);
   border: 0;
   border-radius: var(--radius-sm);
