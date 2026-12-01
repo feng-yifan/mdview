@@ -391,3 +391,40 @@ test('web/app.js: 提交时间格式为 yyyy/mm/dd HH:MM 且零补位、无年�
   assert.match(js, /\$\{y\}\/\$\{mo\}\/\$\{d\}/);
   assert.doesNotMatch(js, /dateStyle:\s*"medium"/);
 });
+
+/* ---------- 字体选择功能 ---------- */
+
+test('web/app.css: 默认字体第二家族为 LXGW WenKai Mono', () => {
+  const css = readWeb('app.css');
+  assert.match(css, /--font-sans:\s*"Maple Mono NF CN",\s*"LXGW WenKai Mono"/);
+  assert.match(css, /--font-mono:\s*"Maple Mono NF CN",\s*"LXGW WenKai Mono"/);
+});
+
+test('web/index.html: 含字体选择入口与弹窗结构', () => {
+  const html = readWeb('index.html');
+  assert.match(html, /id="font-open"/);
+  assert.match(html, /data-lucide="a-large-small"/);
+  assert.match(html, /id="font-modal"/);
+  assert.match(html, /id="font-mono-toggle"/);
+  assert.match(html, /data-lucide="letter-spacing"/);
+  assert.match(html, /id="font-filter"/);
+  assert.match(html, /id="font-list"/);
+});
+
+test('web/app.js: 含字体选择逻辑（枚举/等宽判断/应用/持久化）', () => {
+  const js = readWeb('app.js');
+  assert.match(js, /function openFontModal\s*\(/);
+  assert.match(js, /function applyFontFamily\s*\(/);
+  assert.match(js, /function isMonospaceFont\s*\(/);
+  assert.match(js, /mdview\.fontFamily/);
+  assert.match(js, /queryLocalFonts/);
+  assert.match(js, /\/api\/fonts/);
+});
+
+test('web/app.css: 含字体弹窗样式且静态站隐藏入口', () => {
+  const css = readWeb('app.css');
+  assert.match(css, /\.font-modal\b/);
+  assert.match(css, /\.font-list\b/);
+  assert.match(css, /\.font-option\b/);
+  assert.match(css, /body\.is-static #font-open/);
+});

@@ -2980,6 +2980,188 @@ function bindResizer(handle, side, key) {
 }
 
 /* ==========================================================================
+   字体选择
+   ========================================================================== */
+
+const FONT_KEY = "mdview.fontFamily";
+const DEFAULT_FONT_STACK =
+  '"Maple Mono NF CN", "LXGW WenKai Mono", "Maple Mono NF", "Maple Mono", "SFMono-Regular", "Cascadia Code", Consolas, "Liberation Mono", Menlo, "Sarasa Mono SC", "Noto Sans Mono CJK SC", "Noto Sans CJK SC", monospace';
+
+let fontFamilies = [];
+let fontMonoOnly = true;
+let fontFilterText = "";
+let fontLoaded = false;
+let fontLoading = false;
+const fontMonoCache = new Map();
+let fontMeasureCtx = null;
+
+function fontMeasureContext() {
+  if (fontMeasureCtx) return fontMeasureCtx;
+  try {
+    fontMeasureCtx = document.createElement("canvas").getContext("2d");
+  } catch (err) {
+    fontMeasureCtx = null;
+  }
+  return fontMeasureCtx;
+}
+
+/** 用 canvas 测宽判断字族是否等宽（CJK 等宽字体也能识别）。 */
+function isMonospaceFont(family) {
+  if (fontMonoCache.has(family)) return fontMonoCache.get(family);
+  const ctx = fontMeasureContext();
+  let mono = false;
+  if (ctx) {
+    const escaped = String(family).replace(/"/g, '\\"');
+    const samples = ["mmmmmmmmmm", "iiiiiiiiii", "WWWWWWWWWW", "0000000000"];
+    const widths = samples.map((sample) => {
+      ctx.font = `16px "${escaped}", monospace`;
+      return ctx.measureText(sample).width;
+    });
+    mono = Math.max(...widths) - Math.min(...widths) < 0.5;
+  }
+  fontMonoCache.set(family, mono);
+  return mono;
+}
+
+function selectedFont() {
+  try {
+    return sessionStorage.getItem(FONT_KEY) || "";
+  } catch (err) {
+    return "";
+  }
+}
+
+function applyFontFamily(family) {
+  const root = document.documentElement;
+  if (!family) {
+    root.style.removeProperty("--font-sans");
+    root.style.removeProperty("--font-mono");
+    return;
+  }
+  const value = `"${family}", ${DEFAULT_FONT_STACK}`;
+  root.style.setProperty("--font-sans", value);
+  root.style.setProperty("--font-mono", value);
+}
+
+function setFontFamily(family) {
+  try {
+    if (family) sessionStorage.setItem(FONT_KEY, family);
+    else sessionStorage.removeItem(FONT_KEY);
+  } catch (err) {
+    /* 忽略隐私模式存储失败 */
+  }
+  applyFontFamily(family);
+}
+
+function resetFontFamily() {
+  setFontFamily("");
+  renderFontList();
+}
+
+async function loadFontFamilies() {
+  if (fontLoaded) return;
+  fontLoading = true;
+  let list = [];
+  try {
+    const data = await api("/api/fonts");
+    if (data && Array.isArray(data.fonts)) list = data.fonts;
+  } catch (err) {
+    /* 服务端不可用时尝试浏览器 API */
+  }
+  if ((!list || !list.length) && typeof window.queryLocalFonts === "function") {
+    try {
+      const fonts = await window.queryLocalFonts();
+      list = fonts.map((item) => item.family);
+    } catch (err) {
+      /* 用户拒绝或无权限 */
+    }
+  }
+  const seen = new Set();
+  fontFamilies = list
+    .map((item) => String(item || "").trim())
+    .filter((family) => {
+      if (!family || seen.has(family)) return false;
+      seen.add(family);
+      return true;
+    })
+    .sort((a, b) => a.localeCompare(b, "zh"));
+  fontLoaded = true;
+  fontLoading = false;
+}
+
+function renderFontList() {
+  if (!els.fontList) return;
+  els.fontList.replaceChildren();
+  if (fontLoading) {
+    const loading = el("div", "font-list-empty");
+    loading.textContent = "正在获取字体…";
+    els.fontList.append(loading);
+    return;
+  }
+  if (!fontFamilies.length) {
+    const empty = el("div", "font-list-empty");
+    empty.textContent = "无法获取字体列表，可继续使用默认字体。";
+    els.fontList.append(empty);
+    return;
+  }
+  const query = fontFilterText.trim().toLowerCase();
+  const current = selectedFont();
+  let shown = 0;
+  for (const family of fontFamilies) {
+    if (query && !family.toLowerCase().includes(query)) continue;
+    if (fontMonoOnly && !isMonospaceFont(family)) continue;
+    const option = el("button", "font-option");
+    option.type = "button";
+    option.setAttribute("role", "option");
+    option.dataset.family = family;
+    option.textContent = family;
+    option.style.fontFamily = `"${family}", ${DEFAULT_FONT_STACK}`;
+    if (family === current) option.setAttribute("aria-selected", "true");
+    option.addEventListener("click", () => {
+      setFontFamily(family);
+      closeFontModal();
+    });
+    els.fontList.append(option);
+    shown += 1;
+  }
+  if (!shown) {
+    const empty = el("div", "font-list-empty");
+    empty.textContent = "没有匹配的字体";
+    els.fontList.append(empty);
+  }
+}
+
+async function openFontModal() {
+  if (!els.fontModal) return;
+  fontFilterText = "";
+  if (els.fontFilter) els.fontFilter.value = "";
+  fontMonoOnly = true;
+  if (els.fontMonoToggle) els.fontMonoToggle.setAttribute("aria-pressed", "true");
+  els.fontModal.hidden = false;
+  els.fontModal.setAttribute("aria-hidden", "false");
+  refreshIcons();
+  if (!fontLoaded) {
+    fontLoading = true;
+    renderFontList();
+    await loadFontFamilies();
+  }
+  renderFontList();
+  if (els.fontFilter) els.fontFilter.focus();
+}
+
+function closeFontModal() {
+  if (!els.fontModal) return;
+  els.fontModal.hidden = true;
+  els.fontModal.setAttribute("aria-hidden", "true");
+}
+
+function toggleFontMonoOnly() {
+  fontMonoOnly = !fontMonoOnly;
+  if (els.fontMonoToggle) els.fontMonoToggle.setAttribute("aria-pressed", String(fontMonoOnly));
+  renderFontList();
+}
+
+/* ==========================================================================
    启动
    ========================================================================== */
 
@@ -3004,6 +3186,13 @@ function cacheEls() {
     treeExpandAll: $("tree-expand-all"),
     treeCollapseAll: $("tree-collapse-all"),
     treeLocateCurrent: $("tree-locate-current"),
+    fontOpen: $("font-open"),
+    fontModal: $("font-modal"),
+    fontClose: $("font-close"),
+    fontMonoToggle: $("font-mono-toggle"),
+    fontFilter: $("font-filter"),
+    fontList: $("font-list"),
+    fontReset: $("font-reset"),
     main: $("main"),
     doc: $("doc"),
     docTitle: $("doc-title"),
@@ -3037,6 +3226,21 @@ function bindEvents() {
   if (els.treeExpandAll) els.treeExpandAll.addEventListener("click", expandAllDirs);
   if (els.treeCollapseAll) els.treeCollapseAll.addEventListener("click", collapseAllDirs);
   if (els.treeLocateCurrent) els.treeLocateCurrent.addEventListener("click", locateCurrentDoc);
+  if (els.fontOpen) els.fontOpen.addEventListener("click", openFontModal);
+  if (els.fontClose) els.fontClose.addEventListener("click", closeFontModal);
+  if (els.fontModal) {
+    els.fontModal.addEventListener("click", (event) => {
+      if (event.target && event.target.dataset && event.target.dataset.fontClose) closeFontModal();
+    });
+  }
+  if (els.fontMonoToggle) els.fontMonoToggle.addEventListener("click", toggleFontMonoOnly);
+  if (els.fontFilter) {
+    els.fontFilter.addEventListener("input", () => {
+      fontFilterText = els.fontFilter.value;
+      renderFontList();
+    });
+  }
+  if (els.fontReset) els.fontReset.addEventListener("click", resetFontFamily);
 
   if (els.viewSwitch) {
     els.viewSwitch.addEventListener("click", (event) => {
@@ -3096,6 +3300,7 @@ function bindEvents() {
       closeWtMenu();
       closeHistoryMenu();
       closeSidebar();
+      closeFontModal();
     }
   });
 
@@ -3128,6 +3333,8 @@ function boot() {
   applyStoredWidths();
   applyTheme();
   applySidesCollapsed(readSidesCollapsed());
+  const savedFont = selectedFont();
+  if (savedFont) applyFontFamily(savedFont);
   refreshIcons();
   // Lucide 以 defer 加载；若启动时图标库尚未就绪，加载后再补一次。
   if (!window.lucide) {

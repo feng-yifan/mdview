@@ -254,3 +254,11 @@ test('SSE：连接后可收到广播首帧', async () => {
     /* ignore */
   }
 });
+
+test('GET /api/fonts 返回字体数组', async () => {
+  const res = await fetch(`${baseUrl}/api/fonts`);
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get('content-type'), 'application/json; charset=utf-8');
+  const body = await res.json();
+  assert.ok(Array.isArray(body.fonts), 'fonts 应为数组');
+});

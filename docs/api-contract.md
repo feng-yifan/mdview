@@ -140,6 +140,7 @@
 | GET | `/api/diff?wt=<id>&path=<rel>` | `Diff` |
 | GET | `/api/history?wt=<id>&path=<rel>` | `History` |
 | GET | `/api/commit-diff?wt=<id>&path=<rel>&sha=<sha>` | `CommitDiff` |
+| GET | `/api/fonts` | `{ fonts: string[] }`（本机字体族） |
 | GET | `/api/events` | SSE 事件流 |
 
 ### Info
@@ -182,6 +183,11 @@
 - 校验同 `/api/doc`；`sha` 缺失或不匹配 `/^[0-9a-fA-F]{4,40}$/`、或无法解析为提交 → 400 `BAD_REQUEST`；非 git → 400；文件非法 → 404。
 - 返回父版本与该提交版本各自渲染后的 HTML（见 §2 `CommitDiff`）。
 - 仅 `GET`。
+
+### `/api/fonts`
+- 返回本机已安装的字体族列表：`{ "fonts": ["Family", …] }`（去重、按中文排序）。
+- 实现用 `fc-list`；命令不可用或非 fontconfig 环境返回 `{ "fonts": [] }`，前端会降级到浏览器 `queryLocalFonts`（Chromium）或提示无法获取。
+- 仅字体名，不含敏感信息；仅 `GET`。
 
 ### `/api/events`（SSE）
 - 响应头：`Content-Type: text/event-stream`、`Cache-Control: no-cache`、`Connection: keep-alive`。
@@ -302,7 +308,7 @@ mdview build [dir] [options]
 | `GET /api/info` | `api/info.json` |
 | `GET /api/tree?wt=0` | `api/tree.json` |
 | `GET /api/doc?wt=0&path=<rel>` | `api/doc/<base64url(rel)>.json` |
-| `GET /api/diff`、`/api/history`、`/api/commit-diff`、`/api/events` | 静态模式不提供（见 10.5） |
+| `GET /api/diff`、`/api/history`、`/api/commit-diff`、`/api/fonts`、`/api/events` | 静态模式不提供（见 10.5） |
 
 - `base64url`：对 UTF-8 编码的相对路径做 Base64URL 编码，**无填充**、`+`→`-`、`/`→`_`。后端等价实现：`Buffer.from(path, 'utf8').toString('base64url')`；前端用等价的浏览器实现由 `path` 反查文件名。
 - 所有 `path` 字段（tree 节点与 doc）均**相对导航根**，前端可直接用 tree 中的 `path` 拼出 `api/doc/<base64url(path)>.json`。

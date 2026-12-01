@@ -10,11 +10,11 @@
 
 /* ---------- 第一层：原始令牌 ---------- */
 :root {
-  /* 字体族：优先 Maple Mono NF CN（含 CJK），全局统一等宽 */
-  --font-sans: "Maple Mono NF CN", "Maple Mono NF", "Maple Mono", "SFMono-Regular",
+  /* 字体族：优先 Maple Mono NF CN、次选 LXGW WenKai Mono，全局统一等宽 */
+  --font-sans: "Maple Mono NF CN", "LXGW WenKai Mono", "Maple Mono NF", "Maple Mono", "SFMono-Regular",
     "Cascadia Code", Consolas, "Liberation Mono", Menlo, "Sarasa Mono SC",
     "Noto Sans Mono CJK SC", "Noto Sans CJK SC", monospace;
-  --font-mono: "Maple Mono NF CN", "Maple Mono NF", "Maple Mono", "SFMono-Regular",
+  --font-mono: "Maple Mono NF CN", "LXGW WenKai Mono", "Maple Mono NF", "Maple Mono", "SFMono-Regular",
     "Cascadia Code", Consolas, "Liberation Mono", Menlo, "Sarasa Mono SC",
     "Noto Sans Mono CJK SC", "Noto Sans CJK SC", monospace;
 
@@ -2221,6 +2221,7 @@ body.is-resizing {
    静态托管没有后端与 Git 能力，隐藏仅本地动态服务才有的入口。 */
 body.is-static .view-switch,
 body.is-static #wt-select,
+body.is-static #font-open,
 body.is-static .sidebar-foot {
   display: none;
 }
@@ -2332,4 +2333,171 @@ body.is-static .topbar-controls {
     outline-color: #000;
     box-shadow: none;
   }
+}
+
+/* ==========================================================================
+   字体选择弹窗
+   ========================================================================== */
+.font-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.font-modal[hidden] {
+  display: none;
+}
+
+.font-modal-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.42);
+}
+
+.font-modal-panel {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  width: min(92vw, 480px);
+  max-height: 70vh;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+
+.font-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border);
+}
+
+.font-modal-title {
+  font-weight: 700;
+  font-size: var(--fs-300);
+}
+
+.font-modal-head-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.font-modal-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--border);
+}
+
+.font-mono-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 32px;
+  flex: 0 0 auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
+}
+
+.font-mono-toggle[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.font-mono-toggle .icon,
+.font-mono-toggle .icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.font-filter {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 32px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
+  font-family: inherit;
+  font-size: var(--fs-200);
+}
+
+.font-filter:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.font-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-1);
+}
+
+.font-option {
+  display: block;
+  width: 100%;
+  padding: 7px var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: var(--fs-300);
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.font-option:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.font-option[aria-selected="true"] {
+  background: var(--accent-soft);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.font-list-empty {
+  padding: var(--space-4);
+  color: var(--text-muted);
+  font-size: var(--fs-200);
+  text-align: center;
+}
+
+
+.font-reset {
+  padding: 5px var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--fs-200);
+  cursor: pointer;
+}
+
+.font-reset:hover {
+  background: var(--surface-2);
+  border-color: var(--border-strong);
 }

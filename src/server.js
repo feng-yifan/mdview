@@ -1,6 +1,8 @@
 // HTTP 服务：静态资源 + API + SSE，含路径安全校验与安全响应头。
 import { createServer as createHttpServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_HOST, DEFAULT_PORT, isMarkdownPath } from './config.js';
@@ -17,6 +19,7 @@ import { getVersion, isPathInside, realpathOrNull, toPosix } from './util.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PKG_WEB_DIR = path.resolve(HERE, '..', 'web');
+const execFileAsync = promisify(execFile);
 
 const SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
@@ -94,6 +97,35 @@ function publicWorktree(wt) {
     isMain: Boolean(wt.isMain),
     available: wt.available !== false
   };
+}
+
+/** 枚举本机字体族（fc-list；不可用时返回空数组，由前端降级）。 */
+async function handleFonts(res) {
+  try {
+    const { stdout } = await execFileAsync('fc-list', ['--format', '%{family}\n'], {
+      timeout: 5000,
+      maxBuffer: 8 * 1024 * 1024
+    });
+    // 每个字体可能带多个别名（如「霞鹜文楷等宽, LXGW WenKai Mono」）；
+    // 优先取 ASCII 别名，便于搜索与在 CSS 中按英文名引用。
+    const seen = new Set();
+    const fonts = [];
+    for (const line of String(stdout).split('\n')) {
+      const names = line
+        .split(',')
+        .map((name) => name.trim())
+        .filter(Boolean);
+      if (!names.length) continue;
+      const chosen = names.find((name) => /^[\x20-\x7E]+$/.test(name)) || names[0];
+      if (seen.has(chosen)) continue;
+      seen.add(chosen);
+      fonts.push(chosen);
+    }
+    fonts.sort((a, b) => a.localeCompare(b, 'zh'));
+    return sendJson(res, 200, { fonts });
+  } catch {
+    return sendJson(res, 200, { fonts: [] });
+  }
 }
 
 function buildInfo(state) {
@@ -411,6 +443,7 @@ async function handleRequest(req, res, state, server) {
     if (pathname === '/api/diff') return await handleDiff(res, state, url);
     if (pathname === '/api/history') return await handleHistory(res, state, url);
     if (pathname === '/api/commit-diff') return await handleCommitDiff(res, state, url);
+    if (pathname === '/api/fonts') return await handleFonts(res);
     if (pathname === '/api/events') return handleSse(req, res, server);
 
     if (pathname === '/') return await serveFile(res, path.join(state.webDir, 'index.html'));
