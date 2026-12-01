@@ -10,10 +10,11 @@
 
 /* ---------- 第一层：原始令牌 ---------- */
 :root {
-  /* 字体族 */
-  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans SC",
-    "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
-  --font-mono: "SFMono-Regular", "Cascadia Code", Consolas, "Liberation Mono", Menlo, monospace;
+  /* 字体族：全局统一使用等宽字体（含 CJK 等宽回退） */
+  --font-sans: "SFMono-Regular", "Cascadia Code", Consolas, "Liberation Mono", Menlo,
+    "Sarasa Mono SC", "Noto Sans Mono CJK SC", "Noto Sans CJK SC", monospace;
+  --font-mono: "SFMono-Regular", "Cascadia Code", Consolas, "Liberation Mono", Menlo,
+    "Sarasa Mono SC", "Noto Sans Mono CJK SC", "Noto Sans CJK SC", monospace;
 
   /* 中性灰阶（无彩色） */
   --gray-0: #ffffff;

@@ -376,3 +376,9 @@ test('package.json: lucide 作为开发依赖入库', () => {
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
   assert.ok(pkg.devDependencies && pkg.devDependencies.lucide, 'devDependencies 应包含 lucide');
 });
+
+test('web/app.css: 全局统一使用等宽字体', () => {
+  const css = readWeb('app.css');
+  assert.match(css, /--font-sans:\s*"SFMono-Regular"[^;]*monospace/);
+  assert.match(css, /--font-mono:\s*"SFMono-Regular"[^;]*monospace/);
+});
