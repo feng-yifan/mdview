@@ -59,6 +59,13 @@ let themePreference = readThemePreference();
 let firstRouteWritten = false;
 let mermaidQueue = Promise.resolve();
 let mermaidIdSeq = 0;
+/** 未提交 diff 的最近渲染快照（{ oldHtml, newHtml }），用于识别该文件是否刚被提交。 */
+let lastDiffSnapshot = null;
+/** diff 跟随轮询：定时器 id / 单飞标志 / 竞态令牌 / 待恢复的滚动位置。 */
+let diffFollowTimer = 0;
+let diffFollowBusy = false;
+let followToken = 0;
+let pendingFollowScroll = null;
 
 /* ==========================================================================
    小工具
@@ -1890,6 +1897,7 @@ function buildDiffNav(rootEl) {
 
 /** 清空顶部工具条中的上下文插槽 #op-context。 */
 function clearOpContext() {
+  stopDiffFollowWatch();
   activeDiffNav = null;
   if (els.opPrimary) els.opPrimary.replaceChildren();
   if (els.opNav) els.opNav.replaceChildren();
@@ -1988,12 +1996,16 @@ function renderDiffPanel(data) {
       panelBox("empty", "不是 Git 仓库", "当前文档所在目录不是 Git 仓库，无法查看未提交变更。")
     );
     refreshIcons();
+    lastDiffSnapshot = null;
+    stopDiffFollowWatch();
     renderToc([], "", els.docBody);
     return;
   }
 
   if (!info.hasChanges) {
     panel.append(centeredNotice("无未提交变更", "该文件与当前 Git 索引一致，没有可展示的差异。"));
+    lastDiffSnapshot = null;
+    stopDiffFollowWatch();
     renderToc([], "", els.docBody);
     return;
   }
@@ -2004,6 +2016,8 @@ function renderDiffPanel(data) {
     panel.append(
       noticeEl("渲染后正文无可见差异（可能仅 frontmatter 或空白变化）。")
     );
+    lastDiffSnapshot = null;
+    stopDiffFollowWatch();
     renderToc([], "", els.docBody);
     return;
   }
@@ -2012,6 +2026,113 @@ function renderDiffPanel(data) {
   attachDiffNav(root);
   // 右侧目录按“更改后的内容”（newHtml）重建，锚点指向 diff DOM 中的新版标题。
   renderToc(buildTocFromHtml(newHtml, root), state.currentPath, root);
+  // 记住本次可见差异，并开始轮询：文件若被提交（工作区变干净）则自动跟随到该提交。
+  followToken += 1;
+  lastDiffSnapshot = { oldHtml, newHtml };
+  startDiffFollowWatch();
+}
+
+/* ---------- 文件被提交后，自动跟随到对应提交并保持阅读位置 ---------- */
+
+/** 启动轮询：diff 视图下定期检查文件是否已被提交。 */
+function startDiffFollowWatch() {
+  if (diffFollowTimer) return;
+  diffFollowTimer = window.setInterval(checkCommittedDiff, 2000);
+}
+
+/** 停止轮询（切到预览/历史、或页面已无可见差异时）。 */
+function stopDiffFollowWatch() {
+  if (diffFollowTimer) {
+    window.clearInterval(diffFollowTimer);
+    diffFollowTimer = 0;
+  }
+}
+
+/**
+ * 轮询检查未提交 diff 的现状：
+ * 1) 若仍有可见差异 → 用户还在编辑，保持轮询；
+ * 2) 若已无差异 → 查历史取最新提交，比对它的 newHtml 是否等于我们最后看到的 newHtml：
+ *    相等说明刚被「原样提交」，跟随到该提交；不等则可能只是还原/撤销，刷新为真实状态。
+ */
+async function checkCommittedDiff() {
+  if (state.viewMode !== "diff") {
+    stopDiffFollowWatch();
+    return;
+  }
+  if (!lastDiffSnapshot || document.hidden) return;
+  const worktreeId = state.worktreeId;
+  const path = state.currentPath;
+  if (worktreeId == null || !path) return;
+  if (diffFollowBusy) return;
+
+  diffFollowBusy = true;
+  const token = followToken;
+  const snapshot = lastDiffSnapshot;
+  try {
+    let data;
+    try {
+      data = await api(
+        `/api/diff?wt=${encodeURIComponent(worktreeId)}&path=${encodeURIComponent(path)}`
+      );
+    } catch (err) {
+      return;
+    }
+    if (token !== followToken) return;
+    if (state.viewMode !== "diff" || state.worktreeId !== worktreeId || state.currentPath !== path) return;
+    if (!data) return;
+    // 仍有可见差异：说明还在编辑，继续等待。
+    const nowOld = typeof data.oldHtml === "string" ? data.oldHtml : "";
+    const nowNew = typeof data.newHtml === "string" ? data.newHtml : "";
+    if (data.hasChanges && nowOld !== nowNew) return;
+
+    // 已无差异：取最新提交，判断它是否「吞下」了我们最后看到的新内容。
+    let history;
+    try {
+      history = await api(
+        `/api/history?wt=${encodeURIComponent(worktreeId)}&path=${encodeURIComponent(path)}`
+      );
+    } catch (err) {
+      return;
+    }
+    if (token !== followToken) return;
+    if (state.viewMode !== "diff" || state.worktreeId !== worktreeId || state.currentPath !== path) return;
+    const commits = history && Array.isArray(history.commits) ? history.commits : [];
+    if (!commits.length) return;
+    const latest = commits[0];
+
+    let cd;
+    try {
+      cd = await api(
+        `/api/commit-diff?wt=${encodeURIComponent(worktreeId)}&path=${encodeURIComponent(path)}&sha=${encodeURIComponent(latest.sha)}`
+      );
+    } catch (err) {
+      return;
+    }
+    if (token !== followToken) return;
+    if (state.viewMode !== "diff" || state.worktreeId !== worktreeId || state.currentPath !== path) return;
+    if (cd && snapshot && cd.newHtml === snapshot.newHtml) {
+      // 最新提交的内容与我们最后看到的未提交内容一致 → 判定为「刚提交」。
+      followToCommit(latest.sha);
+    } else {
+      // 不是被提交（可能只是被还原/撤销），刷新为真实状态，不影响正在编辑的情况。
+      loadDiff();
+    }
+  } finally {
+    diffFollowBusy = false;
+  }
+}
+
+/** 切换到历史视图并选中刚吞下改动的提交，同时记录当前滚动位置以便切换后按比例恢复。 */
+function followToCommit(sha) {
+  const prevY = window.scrollY;
+  const doc = document.scrollingElement || document.documentElement;
+  const prevH = doc ? doc.scrollHeight : 0;
+  followToken += 1;
+  lastDiffSnapshot = null;
+  stopDiffFollowWatch();
+  state.selectedCommit = sha;
+  pendingFollowScroll = { sha, y: prevY, h: prevH };
+  switchView("history");
 }
 
 /* ---------- Git 历史（顶部提交选择器 + 全宽提交 diff） ---------- */
@@ -2257,6 +2378,8 @@ function renderCommitDiff(data) {
     panel.append(noticeEl("该次提交对此文件没有可显示的差异。"));
     activeDiffNav = null;
     if (els.opNav) els.opNav.replaceChildren();
+    // 若本次是「跟随提交」触发的空差异，直接丢弃待恢复的滚动信息。
+    pendingFollowScroll = null;
     renderToc([], "", els.docBody);
     return;
   }
@@ -2266,6 +2389,15 @@ function renderCommitDiff(data) {
   attachDiffNav(root);
   // 历史提交同理：右侧目录按该提交“更改后的内容”重建，锚点指向 diff DOM。
   renderToc(buildTocFromHtml(newHtml, root), state.currentPath, root);
+  // 若源自「未提交 diff 被提交后自动跟随」，按切换前后的文档高度比例恢复阅读位置。
+  if (pendingFollowScroll && state.selectedCommit === pendingFollowScroll.sha) {
+    const { y, h } = pendingFollowScroll;
+    pendingFollowScroll = null;
+    const doc = document.scrollingElement || document.documentElement;
+    const newH = doc ? doc.scrollHeight : 0;
+    const ratio = h > 0 ? y / h : 0;
+    scrollToSaved(Math.round(ratio * newH));
+  }
 }
 
 /* ==========================================================================

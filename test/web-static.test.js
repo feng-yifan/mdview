@@ -442,3 +442,31 @@ test('web/app.js: diff 导航随滚动同步当前改动', () => {
   assert.match(js, /activeDiffNav\.sync\(\)/);
   assert.match(js, /window\.innerHeight \* 0\.5/);
 });
+
+/* ---------- 未提交 diff 被提交后自动跟随到对应提交 ---------- */
+
+test('web/app.js: diff 视图轮询检查文件是否已被提交', () => {
+  const js = readWeb('app.js');
+  assert.match(js, /function startDiffFollowWatch\s*\(/);
+  assert.match(js, /function stopDiffFollowWatch\s*\(/);
+  assert.match(js, /setInterval\(checkCommittedDiff/);
+});
+
+test('web/app.js: 以最新提交的 newHtml 比对识别「刚提交」', () => {
+  const js = readWeb('app.js');
+  assert.match(js, /\/api\/commit-diff\?wt=/);
+  assert.match(js, /lastDiffSnapshot/);
+  assert.match(js, /cd\.newHtml === snapshot\.newHtml/);
+});
+
+test('web/app.js: 自动跟随到提交并恢复阅读位置', () => {
+  const js = readWeb('app.js');
+  assert.match(js, /switchView\("history"\)/);
+  assert.match(js, /pendingFollowScroll/);
+  assert.match(js, /scrollToSaved\(/);
+});
+
+test('web/app.js: clearOpContext 内停止 diff 跟随轮询', () => {
+  const js = readWeb('app.js');
+  assert.match(js, /function clearOpContext\(\)\s*\{[\s\S]*?stopDiffFollowWatch\(\)/);
+});
