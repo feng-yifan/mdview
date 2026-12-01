@@ -1,6 +1,6 @@
 {
   "name": "@feng-yifan/mdview",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Local Markdown browser: render every Markdown file in a project as a styled HTML site, with directory-tree navigation and Git worktree switching.",
   "type": "module",
   "bin": {
