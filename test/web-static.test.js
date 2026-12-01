@@ -70,7 +70,8 @@ test('web/app.css: 含 header 视图切换/上下文插槽样式', () => {
   assert.match(css, /\.op-context/);
   assert.match(css, /\.op-primary/);
   assert.match(css, /\.op-nav/);
-  assert.match(css, /\.history-select\s*\{[\s\S]*?(width:\s*100%|min-width:\s*260px)/);
+  // 触发按钮只显示短 sha，宽度自适应收窄
+  assert.match(css, /\.history-select\s*\{[\s\S]*?width:\s*auto/);
   assert.doesNotMatch(css, /\.content-toolbar/);
   assert.doesNotMatch(css, /\.history-layout/);
   assert.doesNotMatch(css, /\.history-commit/);
@@ -334,9 +335,23 @@ test('web/app.js: Lucide 集成与两侧折叠/目录操作函数', () => {
   assert.match(js, /function refreshIcons\s*\(/);
   assert.match(js, /function toggleSides\s*\(/);
   assert.match(js, /sides-collapsed/);
+  assert.match(js, /chevrons-right-left/);
   assert.match(js, /function expandAllDirs\s*\(/);
   assert.match(js, /function collapseAllDirs\s*\(/);
   assert.match(js, /function locateCurrentDoc\s*\(/);
+});
+
+test('web/index.html: 两侧折叠按钮位于工作树选择左侧', () => {
+  const html = readWeb('index.html');
+  assert.match(html, /class="topbar-controls"[\s\S]*id="sides-toggle"[\s\S]*id="wt-select"/);
+});
+
+test('web/app.css: 变更导航为整体组件、历史下拉面板够宽', () => {
+  const css = readWeb('app.css');
+  assert.match(css, /\.diff-nav\s*\{[^}]*border-radius:\s*var\(--radius-pill\)/);
+  assert.match(css, /\.diff-nav\s*\{[^}]*background:\s*var\(--surface\)/);
+  assert.match(css, /\.history-menu\s*\{[^}]*width:\s*max-content/);
+  assert.match(css, /\.history-menu\s*\{[^}]*min-width:\s*220px/);
 });
 
 test('web/app.js: 变更导航为 chevron 左右 + 当前/总数（无变更 N/A）', () => {

@@ -2885,6 +2885,11 @@ function applySidesCollapsed(collapsed) {
     const label = collapsed ? "展开两侧目录" : "收起两侧目录";
     els.sidesToggle.setAttribute("aria-label", label);
     els.sidesToggle.setAttribute("title", label);
+    const icon = els.sidesToggle.querySelector(".icon");
+    if (icon) {
+      icon.innerHTML = iconInner(collapsed ? "chevrons-right-left" : "chevrons-left-right");
+      refreshIcons();
+    }
   }
 }
 
