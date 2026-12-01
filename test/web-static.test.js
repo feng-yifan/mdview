@@ -379,8 +379,15 @@ test('package.json: lucide 作为开发依赖入库', () => {
   assert.ok(pkg.devDependencies && pkg.devDependencies.lucide, 'devDependencies 应包含 lucide');
 });
 
-test('web/app.css: 全局统一使用等宽字体', () => {
+test('web/app.css: 全局统一使用等宽字体（优先 Maple Mono NF CN）', () => {
   const css = readWeb('app.css');
-  assert.match(css, /--font-sans:\s*"SFMono-Regular"[^;]*monospace/);
-  assert.match(css, /--font-mono:\s*"SFMono-Regular"[^;]*monospace/);
+  assert.match(css, /--font-sans:\s*"Maple Mono NF CN"[^;]*monospace/);
+  assert.match(css, /--font-mono:\s*"Maple Mono NF CN"[^;]*monospace/);
+});
+
+test('web/app.js: 提交时间格式为 yyyy/mm/dd HH:MM 且零补位、无年月日', () => {
+  const js = readWeb('app.js');
+  assert.match(js, /function formatMtime[\s\S]*padStart\(2,\s*"0"\)/);
+  assert.match(js, /\$\{y\}\/\$\{mo\}\/\$\{d\}/);
+  assert.doesNotMatch(js, /dateStyle:\s*"medium"/);
 });

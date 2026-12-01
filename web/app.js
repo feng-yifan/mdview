@@ -120,11 +120,13 @@ function formatMtime(iso) {
   if (!iso) return "未知时间";
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return String(iso);
-  try {
-    return date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
-  } catch (err) {
-    return date.toISOString();
-  }
+  const pad = (value) => String(value).padStart(2, "0");
+  const y = date.getFullYear();
+  const mo = pad(date.getMonth() + 1);
+  const d = pad(date.getDate());
+  const h = pad(date.getHours());
+  const mi = pad(date.getMinutes());
+  return `${y}/${mo}/${d} ${h}:${mi}`;
 }
 
 /* ==========================================================================

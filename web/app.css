@@ -10,11 +10,13 @@
 
 /* ---------- 第一层：原始令牌 ---------- */
 :root {
-  /* 字体族：全局统一使用等宽字体（含 CJK 等宽回退） */
-  --font-sans: "SFMono-Regular", "Cascadia Code", Consolas, "Liberation Mono", Menlo,
-    "Sarasa Mono SC", "Noto Sans Mono CJK SC", "Noto Sans CJK SC", monospace;
-  --font-mono: "SFMono-Regular", "Cascadia Code", Consolas, "Liberation Mono", Menlo,
-    "Sarasa Mono SC", "Noto Sans Mono CJK SC", "Noto Sans CJK SC", monospace;
+  /* 字体族：优先 Maple Mono NF CN（含 CJK），全局统一等宽 */
+  --font-sans: "Maple Mono NF CN", "Maple Mono NF", "Maple Mono", "SFMono-Regular",
+    "Cascadia Code", Consolas, "Liberation Mono", Menlo, "Sarasa Mono SC",
+    "Noto Sans Mono CJK SC", "Noto Sans CJK SC", monospace;
+  --font-mono: "Maple Mono NF CN", "Maple Mono NF", "Maple Mono", "SFMono-Regular",
+    "Cascadia Code", Consolas, "Liberation Mono", Menlo, "Sarasa Mono SC",
+    "Noto Sans Mono CJK SC", "Noto Sans CJK SC", monospace;
 
   /* 中性灰阶（无彩色） */
   --gray-0: #ffffff;
