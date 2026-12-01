@@ -351,7 +351,8 @@ test('web/app.css: 变更导航为整体组件、历史下拉面板够宽', () =
   assert.match(css, /\.diff-nav\s*\{[^}]*border-radius:\s*var\(--radius-pill\)/);
   assert.match(css, /\.diff-nav\s*\{[^}]*background:\s*var\(--surface\)/);
   assert.match(css, /\.history-menu\s*\{[^}]*width:\s*max-content/);
-  assert.match(css, /\.history-menu\s*\{[^}]*min-width:\s*220px/);
+  assert.match(css, /\.history-menu\s*\{[^}]*min-width:\s*min\(92vw, 640px\)/);
+  assert.match(css, /\.history-menu\s*\{[^}]*max-width:\s*min\(96vw, 1100px\)/);
 });
 
 test('web/app.js: 变更导航为 chevron 左右 + 当前/总数（无变更 N/A）', () => {
