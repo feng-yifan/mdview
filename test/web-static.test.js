@@ -326,6 +326,8 @@ test('web/index.html: 引入 Lucide 且含新增控件与图标占位', () => {
   assert.match(html, /data-lucide="file-diff"/);
   assert.match(html, /data-lucide="git-graph"/);
   assert.match(html, /data-lucide="chevrons-left-right"/);
+  assert.match(html, /data-lucide="chevrons-up-down"/);
+  assert.match(html, /data-lucide="chevrons-down-up"/);
   assert.doesNotMatch(html, /class="brand"/);
 });
 
