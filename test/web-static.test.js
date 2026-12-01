@@ -275,3 +275,25 @@ test('web/app.css: 含 body.is-static 隐藏本地功能样式', () => {
   assert.match(css, /body\.is-static\s+\.view-switch/);
   assert.match(css, /body\.is-static\s+#wt-select/);
 });
+
+test('web/app.css: 主滚动交回文档根，顶栏 sticky 且以 --topbar-h 固定高度偏移', () => {
+  const css = readWeb('app.css');
+  // 顶栏高度以自定义属性承载，供各粘性栏位统一引用
+  assert.match(css, /--topbar-h/);
+  // .topbar 主规则改为粘性吸顶（避免误匹配 .topbar-controls 等）
+  assert.match(css, /\.topbar\s*\{[^}]*position:\s*sticky/);
+  assert.match(css, /\.topbar\s*\{[^}]*top:\s*0\b/);
+});
+
+test('web/app.css: .content 主规则不再自建滚动、body 主规则不再裁剪溢出', () => {
+  const css = readWeb('app.css');
+  // .content 主规则不得再出现 overflow-y: auto / overscroll-behavior（[^}]* 限定在单条规则内，不误伤打印段）
+  assert.doesNotMatch(css, /\.content\s*\{[^}]*overflow-y:\s*auto/);
+  assert.doesNotMatch(css, /\.content\s*\{[^}]*overscroll-behavior/);
+  assert.match(css, /\.content\s*\{[^}]*overflow:\s*visible/);
+  // body 主规则不再用 overflow: hidden 裁剪整页
+  assert.doesNotMatch(css, /body\s*\{[^}]*overflow:\s*hidden/);
+  // body 改为 min-height: 100vh，不再锁定 100vh 高（(?<!min-) 排除 min-height 的误伤）
+  assert.match(css, /body\s*\{[^}]*min-height:\s*100vh/);
+  assert.doesNotMatch(css, /(?<!min-)height:\s*100vh/);
+});

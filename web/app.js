@@ -861,13 +861,22 @@ async function openDoc(path, options = {}) {
   }
 }
 
+function topbarHeight() {
+  const bar = document.querySelector(".topbar");
+  return bar ? Math.round(bar.getBoundingClientRect().height) : 58;
+}
+
+function syncTopbarHeightVar() {
+  document.documentElement.style.setProperty("--topbar-h", `${topbarHeight()}px`);
+}
+
 async function reloadCurrentDoc() {
   const path = state.currentPath;
   const worktreeId = state.worktreeId;
   if (!path || worktreeId == null) return;
 
   const seq = ++docSeq;
-  const scrollTop = els.main ? els.main.scrollTop : 0;
+  const scrollTop = window.scrollY || (document.scrollingElement ? document.scrollingElement.scrollTop : 0);
   try {
     const doc = await api(
       `/api/doc?wt=${encodeURIComponent(worktreeId)}&path=${encodeURIComponent(path)}`
@@ -902,10 +911,10 @@ function renderDoc(doc, scrollTop) {
   if (typeof scrollTop === "number") {
     const target = scrollTop;
     window.requestAnimationFrame(() => {
-      els.main.scrollTop = target;
+      window.scrollTo(0, target);
     });
   } else {
-    els.main.scrollTop = 0;
+    window.scrollTo(0, 0);
   }
 }
 
@@ -2267,8 +2276,7 @@ function setActiveToc(id) {
 /** 依据标题相对滚动容器顶部的位置，找到当前章节。 */
 function updateActiveHeading() {
   if (!tocHeadings.length) return;
-  const containerTop = els.main.getBoundingClientRect().top;
-  const threshold = containerTop + 24;
+  const threshold = topbarHeight() + 24;
   let current = tocHeadings[0].id;
   for (const heading of tocHeadings) {
     if (heading.getBoundingClientRect().top <= threshold) current = heading.id;
@@ -2290,8 +2298,8 @@ function observeToc() {
     tocObserver = new IntersectionObserver(
       () => updateActiveHeading(),
       {
-        root: els.main,
-        rootMargin: "-8px 0px -55% 0px",
+        root: null,
+        rootMargin: `-${topbarHeight() + 8}px 0px -55% 0px`,
         threshold: 0,
       }
     );
@@ -2783,7 +2791,7 @@ function bindEvents() {
     renderTree();
   });
 
-  els.main.addEventListener(
+  window.addEventListener(
     "scroll",
     () => {
       if (!tocHeadings.length || tocScrollPending) return;
@@ -2841,6 +2849,11 @@ function bindEvents() {
 
 function boot() {
   cacheEls();
+  syncTopbarHeightVar();
+  const topbarEl = document.querySelector(".topbar");
+  if (topbarEl && typeof ResizeObserver === "function") {
+    new ResizeObserver(syncTopbarHeightVar).observe(topbarEl);
+  }
   bindEvents();
   applyStoredWidths();
   applyTheme();
@@ -2859,7 +2872,10 @@ function boot() {
   connectEvents();
 
   // 窗口尺寸变化后重新约束两侧宽度（避免正文被挤没）。
-  window.addEventListener("resize", applyStoredWidths);
+  window.addEventListener("resize", () => {
+    applyStoredWidths();
+    syncTopbarHeightVar();
+  });
 
   loadInfo({ initial: true }).catch(showFatal);
 
