@@ -9,6 +9,7 @@
   <link rel="stylesheet" id="hljs-theme-light" href="/vendor/highlight-light.css" media="(prefers-color-scheme: light)" />
   <link rel="stylesheet" id="hljs-theme-dark" href="/vendor/highlight-dark.css" media="(prefers-color-scheme: dark)" />
   <link rel="stylesheet" href="/app.css" />
+  <script defer src="/vendor/lucide.min.js"></script>
   <script defer src="/vendor/highlight.min.js"></script>
   <script defer src="/vendor/mermaid.min.js"></script>
   <script type="module" src="/app.js"></script>
@@ -17,17 +18,13 @@
   <a class="skip-link" href="#doc-body">跳到正文</a>
 
   <header class="topbar">
-    <button id="sidebar-toggle" class="icon-button icon-only" type="button" aria-label="显示目录" aria-controls="sidebar" aria-expanded="false">☰</button>
-
-    <a class="brand" id="brand" href="/" aria-label="mdview 首页">
-      <span class="brand-mark" aria-hidden="true">M</span>
-      <span class="brand-title" id="app-title">mdview</span>
-    </a>
+    <button id="sidebar-toggle" class="icon-button icon-only" type="button" aria-label="显示目录" aria-controls="sidebar" aria-expanded="false"><span class="icon" aria-hidden="true"><i data-lucide="menu"></i></span></button>
+    <button id="sides-toggle" class="icon-button icon-only" type="button" aria-label="收起两侧目录" aria-pressed="false" aria-controls="sidebar toc-rail" title="收起两侧目录"><span class="icon" aria-hidden="true"><i data-lucide="chevrons-left-right"></i></span></button>
 
     <div class="view-switch" role="group" aria-label="切换文档视图">
-      <button type="button" class="view-tab" data-view="preview" aria-pressed="true">预览</button>
-      <button type="button" class="view-tab" data-view="diff" aria-pressed="false">未提交变更</button>
-      <button type="button" class="view-tab" data-view="history" aria-pressed="false">历史</button>
+      <button type="button" class="view-tab" data-view="preview" aria-pressed="true" aria-label="预览" title="预览"><span class="icon" aria-hidden="true"><i data-lucide="file-text"></i></span><span class="sr-only">预览</span></button>
+      <button type="button" class="view-tab" data-view="diff" aria-pressed="false" aria-label="未提交变更" title="未提交变更"><span class="icon" aria-hidden="true"><i data-lucide="file-diff"></i></span><span class="sr-only">未提交变更</span></button>
+      <button type="button" class="view-tab" data-view="history" aria-pressed="false" aria-label="历史" title="历史"><span class="icon" aria-hidden="true"><i data-lucide="git-graph"></i></span><span class="sr-only">历史</span></button>
     </div>
 
     <div id="op-context" class="op-context" aria-live="polite" hidden>
@@ -38,10 +35,10 @@
     <div class="topbar-controls">
       <div class="wt-select" id="wt-select">
         <button id="wt-button" class="wt-button" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="wt-menu" aria-label="切换工作树">
-          <span class="wt-icon" aria-hidden="true">⑂</span>
+          <span class="wt-icon" aria-hidden="true"><i data-lucide="git-branch"></i></span>
           <span id="wt-label" class="wt-label">加载中…</span>
-          <span id="wt-count" class="wt-badge">0 个工作树</span>
-          <span class="wt-caret" aria-hidden="true">▾</span>
+          <span id="wt-count" class="wt-badge">0</span>
+          <span class="wt-caret" aria-hidden="true"><i data-lucide="chevron-down"></i></span>
         </button>
         <div id="wt-menu" class="wt-menu" role="listbox" aria-label="工作树列表" hidden></div>
       </div>
@@ -62,7 +59,12 @@
     <aside class="sidebar" id="sidebar" aria-label="目录树">
       <div class="sidebar-head">
         <span class="sidebar-title">目录</span>
-        <span id="tree-count" class="tree-total"></span>
+        <div class="sidebar-actions">
+          <button id="tree-expand-all" class="tree-action" type="button" aria-label="全部展开" title="全部展开"><span class="icon" aria-hidden="true"><i data-lucide="chevrons-down"></i></span></button>
+          <button id="tree-collapse-all" class="tree-action" type="button" aria-label="全部收起" title="全部收起"><span class="icon" aria-hidden="true"><i data-lucide="chevrons-up"></i></span></button>
+          <button id="tree-locate-current" class="tree-action" type="button" aria-label="定位到当前文档" title="定位到当前文档"><span class="icon" aria-hidden="true"><i data-lucide="locate-fixed"></i></span></button>
+          <span id="tree-count" class="tree-total"></span>
+        </div>
       </div>
       <nav id="tree" class="tree" aria-label="Markdown 文件目录树"></nav>
       <div class="sidebar-foot">

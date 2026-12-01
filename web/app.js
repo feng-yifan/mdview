@@ -10,6 +10,7 @@ const STATIC = Boolean(window.__MDVIEW_STATIC__);
 const THEME_KEY = "mdview.theme";
 const WIDTH_LEFT_KEY = "mdview.sidebarWidth";
 const WIDTH_RIGHT_KEY = "mdview.tocWidth";
+const SIDES_COLLAPSED_KEY = "mdview.sidesCollapsed";
 const RESIZE_MIN = { left: 200, right: 160 };
 const RESIZE_MAX = { left: 520, right: 460 };
 const RESIZE_DEFAULT = { left: 286, right: 248 };
@@ -169,11 +170,22 @@ async function api(path) {
 
 const THEME_ORDER = ["auto", "light", "dark"];
 const THEME_LABELS = { auto: "跟随设备", light: "浅色", dark: "深色" };
-// 用 SVG 图标代替字符 ☾/☀，避免字体把月亮渲染成歪斜的形状。
-const ICON_SUN =
-  '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path></svg>';
-const ICON_MOON =
-  '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>';
+
+/** 生成一个 Lucide 图标占位（data-lucide），由 refreshIcons() 填充为 SVG。 */
+function iconInner(name) {
+  return `<i data-lucide="${name}" aria-hidden="true"></i>`;
+}
+
+/** 调官方 Lucide 的 createIcons()，把当前文档里的 [data-lucide] 占位替换成内联 SVG。 */
+function refreshIcons() {
+  try {
+    if (window.lucide && typeof window.lucide.createIcons === "function") {
+      window.lucide.createIcons({ attrs: { width: 16, height: 16, "stroke-width": 2 } });
+    }
+  } catch (err) {
+    /* 图标库尚未就绪时忽略 */
+  }
+}
 
 function readThemePreference() {
   try {
@@ -213,7 +225,10 @@ function applyTheme() {
   if (els.hlLight) els.hlLight.media = resolved === "dark" ? "not all" : "all";
   if (els.hlDark) els.hlDark.media = resolved === "dark" ? "all" : "not all";
 
-  if (els.themeIcon) els.themeIcon.innerHTML = resolved === "dark" ? ICON_MOON : ICON_SUN;
+  if (els.themeIcon) {
+    els.themeIcon.innerHTML = iconInner(resolved === "dark" ? "moon" : "sun");
+    refreshIcons();
+  }
   if (els.themeLabel) els.themeLabel.textContent = THEME_LABELS[mode] || "跟随设备";
   if (els.themeToggle) {
     const label = THEME_LABELS[mode] || "跟随设备";
@@ -256,7 +271,7 @@ function renderWorktreeSelector() {
     null;
 
   els.wtLabel.textContent = selected ? selected.label || `工作树 ${selected.id}` : "无工作树";
-  els.wtBadge.textContent = `${list.length} 个工作树`;
+  els.wtBadge.textContent = String(list.length);
 
   const enabled =
     list.length > 1 && !(state.info && state.info.options && state.info.options.worktreesEnabled === false);
@@ -282,7 +297,7 @@ function renderWorktreeSelector() {
 
     const check = el("span", "wt-check");
     check.setAttribute("aria-hidden", "true");
-    check.textContent = worktree.id === state.worktreeId ? "✓" : "";
+    check.innerHTML = worktree.id === state.worktreeId ? iconInner("check") : "";
 
     const body = el("span", "wt-option-body");
     const label = el("span", "wt-option-label");
@@ -313,6 +328,7 @@ function renderWorktreeSelector() {
     });
     els.wtMenu.append(option);
   }
+  refreshIcons();
 }
 
 function toggleWtMenu(force) {
@@ -427,7 +443,7 @@ function createTreeItem(node, query, counter, force) {
 
     const chevron = el("span", "tree-chevron");
     chevron.setAttribute("aria-hidden", "true");
-    chevron.textContent = "›";
+    chevron.innerHTML = iconInner("chevron-right");
 
     const name = el("span", "tree-name");
     name.textContent = node.name || path;
@@ -501,7 +517,7 @@ function updateTreeTotal() {
 
 function renderTree() {
   if (!els.tree) return;
-  const scrollTop = els.sidebar ? els.sidebar.scrollTop : 0;
+  const scrollTop = els.tree.scrollTop || 0;
   els.tree.replaceChildren();
   updateTreeTotal();
 
@@ -525,7 +541,47 @@ function renderTree() {
     els.tree.append(root);
   }
 
-  if (els.sidebar) els.sidebar.scrollTop = scrollTop;
+  els.tree.scrollTop = scrollTop;
+  refreshIcons();
+}
+
+/** 收集树里所有目录路径。 */
+function collectDirPaths(nodes, out) {
+  for (const node of Array.isArray(nodes) ? nodes : []) {
+    if (node.type === "dir") {
+      if (node.path) out.push(node.path);
+      collectDirPaths(node.children, out);
+    }
+  }
+  return out;
+}
+
+/** 全展开左侧目录。 */
+function expandAllDirs() {
+  const set = getExpanded();
+  for (const path of collectDirPaths(state.tree, [])) set.add(path);
+  if (els.filter) els.filter.value = "";
+  state.filter = "";
+  renderTree();
+}
+
+/** 全收起左侧目录。 */
+function collapseAllDirs() {
+  getExpanded().clear();
+  if (els.filter) els.filter.value = "";
+  state.filter = "";
+  renderTree();
+}
+
+/** 定位到当前文档（确保祖先展开并把活动项滚入侧栏可视区）。 */
+function locateCurrentDoc() {
+  if (!state.currentPath) return;
+  expandAncestors(state.currentPath);
+  renderTree();
+  const active = els.tree ? els.tree.querySelector(".tree-file.active") : null;
+  if (active && active.scrollIntoView) {
+    active.scrollIntoView({ block: "nearest" });
+  }
 }
 
 function treeMessage(text) {
@@ -1010,7 +1066,7 @@ function showEmptyDoc(message, detail) {
   const box = el("div", "state-box state-empty");
   const icon = el("div", "state-icon");
   icon.setAttribute("aria-hidden", "true");
-  icon.textContent = "📄";
+  icon.innerHTML = iconInner("file");
 
   const title = el("h2", "state-title");
   title.textContent = message || "未找到 Markdown 文件";
@@ -1020,6 +1076,7 @@ function showEmptyDoc(message, detail) {
 
   box.append(icon, title, text);
   els.docState.replaceChildren(box);
+  refreshIcons();
 
   els.docTitle.textContent = "";
   document.title = (state.info && state.info.title) || "mdview";
@@ -1039,7 +1096,7 @@ function showDocError(err, options) {
 
   const icon = el("div", "state-icon");
   icon.setAttribute("aria-hidden", "true");
-  icon.textContent = "⚠";
+  icon.innerHTML = iconInner("triangle-alert");
 
   const title = el("h2", "state-title");
   title.textContent = opts.title || "无法加载文档";
@@ -1071,6 +1128,7 @@ function showDocError(err, options) {
   box.append(retry);
 
   els.docState.replaceChildren(box);
+  refreshIcons();
 }
 
 function showFatal(err) {
@@ -1078,7 +1136,7 @@ function showFatal(err) {
   els.tree.replaceChildren(treeMessage("无法加载目录"));
   if (els.treeCount) els.treeCount.textContent = "";
   if (els.wtLabel) els.wtLabel.textContent = "不可用";
-  if (els.wtBadge) els.wtBadge.textContent = "0 个工作树";
+  if (els.wtBadge) els.wtBadge.textContent = "0";
   if (els.wtButton) els.wtButton.disabled = true;
 }
 
@@ -1159,7 +1217,7 @@ function panelBox(kind, title, text, opts = {}) {
   if (kind === "error") box.setAttribute("role", "alert");
   const icon = el("div", "state-icon");
   icon.setAttribute("aria-hidden", "true");
-  icon.textContent = kind === "error" ? "⚠" : kind === "empty" ? "📄" : "…";
+  icon.innerHTML = iconInner(kind === "error" ? "triangle-alert" : "file");
   const heading = el("h2", "state-title");
   heading.textContent = title || "";
   box.append(icon, heading);
@@ -1186,6 +1244,23 @@ function panelBox(kind, title, text, opts = {}) {
 function panelMessage(container, opts) {
   if (!container) return;
   container.replaceChildren(panelBox(opts.kind || "empty", opts.title, opts.text, opts));
+  refreshIcons();
+}
+
+/** 页面内整体居中的纯文本提示（无卡片边框/底色，用于「无未提交变更」等）。 */
+function centeredNotice(title, text) {
+  const wrap = el("div", "panel-centered");
+  if (title) {
+    const heading = el("p", "panel-centered-title");
+    heading.textContent = title;
+    wrap.append(heading);
+  }
+  if (text) {
+    const body = el("p", "panel-centered-text");
+    body.textContent = text;
+    wrap.append(body);
+  }
+  return wrap;
 }
 
 function panelLoading(container, message) {
@@ -1711,34 +1786,49 @@ function collectChangeAnchors(rootEl) {
 function buildDiffNav(rootEl) {
   if (!rootEl) return null;
   const anchors = collectChangeAnchors(rootEl);
+  const total = anchors.length;
   const nav = el("div", "diff-nav");
   nav.setAttribute("role", "group");
   nav.setAttribute("aria-label", "变更导航");
 
-  const count = el("span", "diff-nav-count");
-  count.textContent = `共 ${anchors.length} 处变更`;
-  nav.append(count);
+  let index = total > 0 ? 0 : -1;
+  const counter = el("span", "diff-nav-count");
 
-  if (anchors.length > 1) {
-    let index = -1;
-    const goto = (next) => {
-      index = (next + anchors.length) % anchors.length;
-      anchors.forEach((a) => a.classList.remove("diff-change-active"));
-      const target = anchors[index];
-      if (!target) return;
+  const prev = el("button", "diff-nav-btn");
+  prev.type = "button";
+  prev.setAttribute("aria-label", "上一处变更");
+  prev.title = "上一处变更";
+  prev.innerHTML = iconInner("chevron-left");
+
+  const next = el("button", "diff-nav-btn");
+  next.type = "button";
+  next.setAttribute("aria-label", "下一处变更");
+  next.title = "下一处变更";
+  next.innerHTML = iconInner("chevron-right");
+
+  const updateCounter = () => {
+    counter.textContent = total > 0 ? `${index + 1}/${total}` : "N/A";
+  };
+  const goto = (nextIndex) => {
+    if (!total) return;
+    index = ((nextIndex % total) + total) % total;
+    anchors.forEach((a) => a.classList.remove("diff-change-active"));
+    const target = anchors[index];
+    if (target) {
       target.classList.add("diff-change-active");
       if (target.scrollIntoView) target.scrollIntoView({ behavior: "smooth", block: "center" });
-    };
-    const prev = el("button", "diff-nav-btn");
-    prev.type = "button";
-    prev.textContent = "上一处";
-    prev.addEventListener("click", () => goto(index - 1));
-    const next = el("button", "diff-nav-btn");
-    next.type = "button";
-    next.textContent = "下一处";
-    next.addEventListener("click", () => goto(index + 1));
-    nav.append(prev, next);
-  }
+    }
+    updateCounter();
+  };
+
+  const disabled = total <= 1;
+  prev.disabled = disabled;
+  next.disabled = disabled;
+  prev.addEventListener("click", () => goto(index - 1));
+  next.addEventListener("click", () => goto(index + 1));
+
+  updateCounter();
+  nav.append(prev, counter, next);
   return nav;
 }
 
@@ -1762,6 +1852,7 @@ function attachDiffNav(rootEl) {
   if (nav) {
     els.opNav.append(nav);
     showOpContext();
+    refreshIcons();
   }
   return nav;
 }
@@ -1838,12 +1929,13 @@ function renderDiffPanel(data) {
     panel.append(
       panelBox("empty", "不是 Git 仓库", "当前文档所在目录不是 Git 仓库，无法查看未提交变更。")
     );
+    refreshIcons();
     renderToc([], "", els.docBody);
     return;
   }
 
   if (!info.hasChanges) {
-    panel.append(panelBox("empty", "无未提交变更", "该文件与当前 Git 索引一致，没有可展示的差异。"));
+    panel.append(centeredNotice("无未提交变更", "该文件与当前 Git 索引一致，没有可展示的差异。"));
     renderToc([], "", els.docBody);
     return;
   }
@@ -1867,50 +1959,128 @@ function renderDiffPanel(data) {
 /* ---------- Git 历史（顶部提交选择器 + 全宽提交 diff） ---------- */
 
 /** 在顶部 #op-primary 渲染提交选择器（新→旧），默认选中 selectedCommit 或第一条。 */
+let activeHistoryPicker = null;
+
+/** 关闭历史提交下拉（若打开）。 */
+function closeHistoryMenu() {
+  if (activeHistoryPicker) activeHistoryPicker.close();
+}
+
+/** 在顶部 #op-primary 渲染提交选择器（自定义下拉，新→旧；选中态只显示短 sha）。 */
 function renderHistorySelector(data) {
   if (!els.opPrimary) return null;
   els.opPrimary.replaceChildren();
   const commits = data && Array.isArray(data.commits) ? data.commits : [];
   if (!data || data.gitRepo === false || !commits.length) return null;
 
-  const wrap = el("div", "history-picker");
-  const label = el("label", "sr-only");
-  label.setAttribute("for", "history-select");
-  label.textContent = "选择提交";
+  const shortSha = (commit) =>
+    commit.shortSha || String(commit.sha || "").slice(0, 7);
 
-  const select = el("select", "history-select");
-  select.setAttribute("id", "history-select");
-  select.setAttribute("aria-label", "选择提交");
-
+  // 选项信息顺序：提交 sha · 提交人 · 时间 · 提交信息
   const formatOption = (commit) => {
-    const short = commit.shortSha || String(commit.sha || "").slice(0, 7);
-    const subject = commit.subject || "(无提交信息)";
+    const sha = shortSha(commit);
     const author = commit.author || "未知作者";
     const date = commit.date ? formatMtime(commit.date) : "";
-    // 短SHA · 提交信息 · 作者 · 时间（本地可读格式），一并放进选项文本，避免过淡的独立元信息。
-    const parts = [short, subject, author];
-    if (date) parts.push(date);
-    return parts.join(" · ");
+    const subject = commit.subject || "(无提交信息)";
+    return [sha, author, date, subject].filter(Boolean).join(" · ");
   };
 
   const selected = commits.find((commit) => commit.sha === state.selectedCommit) || commits[0];
-  for (const commit of commits) {
-    const option = el("option");
-    option.value = commit.sha;
-    option.textContent = formatOption(commit);
-    if (commit.sha === selected.sha) option.selected = true;
-    select.append(option);
-  }
-  select.value = selected.sha;
 
-  wrap.append(label, select);
-  select.addEventListener("change", () => {
-    selectCommit(select.value, { updateRoute: true });
+  const wrap = el("div", "history-picker");
+  const trigger = el("button", "history-select");
+  trigger.type = "button";
+  trigger.setAttribute("aria-haspopup", "listbox");
+  trigger.setAttribute("aria-expanded", "false");
+  trigger.setAttribute("aria-label", "选择提交");
+  trigger.title = "选择提交";
+  const valueSpan = el("span", "history-value");
+  const caret = el("span", "icon");
+  caret.setAttribute("aria-hidden", "true");
+  caret.innerHTML = iconInner("chevron-down");
+  trigger.append(valueSpan, caret);
+
+  const menu = el("div", "history-menu");
+  menu.setAttribute("role", "listbox");
+  menu.setAttribute("aria-label", "提交列表");
+  menu.hidden = true;
+
+  const setValue = (sha) => {
+    const commit = commits.find((c) => c.sha === sha) || selected;
+    trigger.dataset.sha = commit.sha;
+    valueSpan.textContent = shortSha(commit);
+    menu.querySelectorAll(".history-option").forEach((option) => {
+      option.setAttribute("aria-selected", String(option.dataset.sha === commit.sha));
+    });
+  };
+
+  for (const commit of commits) {
+    const option = el("button", "history-option");
+    option.type = "button";
+    option.setAttribute("role", "option");
+    option.dataset.sha = commit.sha;
+    option.textContent = formatOption(commit);
+    option.setAttribute("aria-selected", String(commit.sha === selected.sha));
+    option.addEventListener("click", () => {
+      closeHistoryMenu();
+      setValue(commit.sha);
+      trigger.focus();
+      selectCommit(commit.sha, { updateRoute: true });
+    });
+    menu.append(option);
+  }
+
+  const openMenu = (force) => {
+    const open = typeof force === "boolean" ? force : menu.hidden;
+    menu.hidden = !open;
+    trigger.setAttribute("aria-expanded", String(open));
+    if (open) {
+      const current =
+        menu.querySelector('.history-option[aria-selected="true"]') ||
+        menu.querySelector(".history-option");
+      if (current) current.focus();
+    }
+  };
+
+  trigger.addEventListener("click", (event) => {
+    event.stopPropagation();
+    openMenu();
+  });
+  menu.addEventListener("keydown", (event) => {
+    const options = Array.from(menu.querySelectorAll(".history-option"));
+    const index = options.indexOf(document.activeElement);
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      (options[index + 1] || options[0]).focus();
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      (options[index - 1] || options[options.length - 1]).focus();
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      if (options[0]) options[0].focus();
+    } else if (event.key === "End") {
+      event.preventDefault();
+      if (options[options.length - 1]) options[options.length - 1].focus();
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      closeHistoryMenu();
+      trigger.focus();
+    } else if (event.key === "Enter" || event.key === " ") {
+      if (index >= 0) {
+        event.preventDefault();
+        options[index].click();
+      }
+    }
   });
 
+  wrap.append(trigger, menu);
   els.opPrimary.append(wrap);
   showOpContext();
-  return { select, selectedSha: selected.sha };
+  refreshIcons();
+  setValue(selected.sha);
+
+  activeHistoryPicker = { wrap, trigger, menu, close: () => openMenu(false) };
+  return { setValue, selectedSha: selected.sha };
 }
 
 async function loadHistory(opts = {}) {
@@ -1961,7 +2131,7 @@ async function loadHistory(opts = {}) {
         ? state.selectedCommit
         : commits[0].sha;
     state.selectedCommit = selectedSha;
-    if (picked && picked.select) picked.select.value = selectedSha;
+    if (picked && picked.setValue) picked.setValue(selectedSha);
     loadCommitDiff(selectedSha, { updateRoute: false });
   } catch (err) {
     if (seq !== historySeq) return;
@@ -1981,10 +2151,6 @@ async function loadHistory(opts = {}) {
 function selectCommit(sha, opts = {}) {
   if (!sha) return;
   state.selectedCommit = sha;
-  if (els.opPrimary) {
-    const select = els.opPrimary.querySelector(".history-select");
-    if (select && select.value !== sha) select.value = sha;
-  }
   loadCommitDiff(sha, { updateRoute: opts.updateRoute !== false });
 }
 
@@ -2469,7 +2635,6 @@ async function loadInfo(options) {
   }
 
   const title = (info && typeof info.title === "string" && info.title.trim()) || "mdview";
-  els.appTitle.textContent = title;
   document.title = title;
   renderWorktreeSelector();
 
@@ -2703,6 +2868,37 @@ function applyStoredWidths() {
   applySideWidth("right", WIDTH_RIGHT_KEY);
 }
 
+/** 读取两侧目录是否折叠（localStorage）。 */
+function readSidesCollapsed() {
+  try {
+    return localStorage.getItem(SIDES_COLLAPSED_KEY) === "1";
+  } catch (err) {
+    return false;
+  }
+}
+
+/** 应用两侧目录折叠状态：切换 body 类与按钮图标/aria。 */
+function applySidesCollapsed(collapsed) {
+  document.body.classList.toggle("sides-collapsed", Boolean(collapsed));
+  if (els.sidesToggle) {
+    els.sidesToggle.setAttribute("aria-pressed", String(Boolean(collapsed)));
+    const label = collapsed ? "展开两侧目录" : "收起两侧目录";
+    els.sidesToggle.setAttribute("aria-label", label);
+    els.sidesToggle.setAttribute("title", label);
+  }
+}
+
+/** 点击折叠按钮：切换左右两侧目录的显隐并记忆。 */
+function toggleSides() {
+  const next = !document.body.classList.contains("sides-collapsed");
+  applySidesCollapsed(next);
+  try {
+    localStorage.setItem(SIDES_COLLAPSED_KEY, next ? "1" : "0");
+  } catch (err) {
+    /* 忽略隐私模式下的存储失败 */
+  }
+}
+
 function bindResizer(handle, side, key) {
   if (!handle) return;
   let dragging = false;
@@ -2782,9 +2978,8 @@ function bindResizer(handle, side, key) {
 
 function cacheEls() {
   els = {
-    appTitle: $("app-title"),
-    brand: $("brand"),
     sidebarToggle: $("sidebar-toggle"),
+    sidesToggle: $("sides-toggle"),
     wtSelect: $("wt-select"),
     wtButton: $("wt-button"),
     wtLabel: $("wt-label"),
@@ -2799,6 +2994,9 @@ function cacheEls() {
     sidebar: $("sidebar"),
     tree: $("tree"),
     treeCount: $("tree-count"),
+    treeExpandAll: $("tree-expand-all"),
+    treeCollapseAll: $("tree-collapse-all"),
+    treeLocateCurrent: $("tree-locate-current"),
     main: $("main"),
     doc: $("doc"),
     docTitle: $("doc-title"),
@@ -2827,6 +3025,11 @@ function bindEvents() {
   els.themeToggle.addEventListener("click", toggleTheme);
   els.docBody.addEventListener("click", onDocLinkClick);
   window.addEventListener("popstate", onPopState);
+
+  if (els.sidesToggle) els.sidesToggle.addEventListener("click", toggleSides);
+  if (els.treeExpandAll) els.treeExpandAll.addEventListener("click", expandAllDirs);
+  if (els.treeCollapseAll) els.treeCollapseAll.addEventListener("click", collapseAllDirs);
+  if (els.treeLocateCurrent) els.treeLocateCurrent.addEventListener("click", locateCurrentDoc);
 
   if (els.viewSwitch) {
     els.viewSwitch.addEventListener("click", (event) => {
@@ -2871,6 +3074,7 @@ function bindEvents() {
 
   document.addEventListener("click", (event) => {
     if (!els.wtSelect.contains(event.target)) closeWtMenu();
+    if (activeHistoryPicker && !activeHistoryPicker.wrap.contains(event.target)) closeHistoryMenu();
     if (
       document.body.classList.contains("sidebar-open") &&
       !els.sidebar.contains(event.target) &&
@@ -2883,6 +3087,7 @@ function bindEvents() {
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
       closeWtMenu();
+      closeHistoryMenu();
       closeSidebar();
     }
   });
@@ -2915,14 +3120,11 @@ function boot() {
   bindEvents();
   applyStoredWidths();
   applyTheme();
-  // 静态站点：品牌链接改为站内打开默认文档，避免整页跳转到站点根而落入 404。
-  if (STATIC && els.brand) {
-    els.brand.setAttribute("href", "?");
-    els.brand.addEventListener("click", (event) => {
-      event.preventDefault();
-      const path = pickDefaultPath(state.tree);
-      if (path) openDoc(path);
-    });
+  applySidesCollapsed(readSidesCollapsed());
+  refreshIcons();
+  // Lucide 以 defer 加载；若启动时图标库尚未就绪，加载后再补一次。
+  if (!window.lucide) {
+    window.addEventListener("load", refreshIcons);
   }
   showTreeLoading();
   showDocLoading();

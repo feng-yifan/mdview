@@ -32,4 +32,14 @@ copyFileSync(require.resolve('highlight.js/styles/github-dark.min.css'), join(ou
 const mermaidRoot = dirname(dirname(require.resolve('mermaid')));
 copyFileSync(join(mermaidRoot, 'dist', 'mermaid.min.js'), join(outDir, 'mermaid.min.js'));
 
+// lucide：复制官方 vanilla 版 UMD 包（暴露 globalThis.lucide.createIcons，离线可用）。
+let lucideFile;
+try {
+  lucideFile = join(dirname(require.resolve('lucide/package.json')), 'dist', 'umd', 'lucide.min.js');
+} catch (err) {
+  // 某些 exports 配置不允许解析 package.json 时的兜底：由 main 入口回溯包根。
+  lucideFile = join(dirname(dirname(dirname(require.resolve('lucide')))), 'dist', 'umd', 'lucide.min.js');
+}
+copyFileSync(lucideFile, join(outDir, 'lucide.min.js'));
+
 console.log('vendor build complete:', outDir);

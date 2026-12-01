@@ -311,3 +311,52 @@ test('web/app.js: 用 sessionStorage 记住并恢复每个文档的滚动位置'
   // openDoc 渲染前读取本档已保存的滚动位置
   assert.match(js, /readSavedScroll\(\s*worktreeId\s*,\s*path\s*\)/);
 });
+
+/* ---------- Lucide 图标入库与 UI 重构 ---------- */
+
+test('web/index.html: 引入 Lucide 且含新增控件与图标占位', () => {
+  const html = readWeb('index.html');
+  assert.match(html, /vendor\/lucide\.min\.js/);
+  assert.match(html, /id="sides-toggle"/);
+  assert.match(html, /id="tree-expand-all"/);
+  assert.match(html, /id="tree-collapse-all"/);
+  assert.match(html, /id="tree-locate-current"/);
+  assert.match(html, /data-lucide="file-text"/);
+  assert.match(html, /data-lucide="file-diff"/);
+  assert.match(html, /data-lucide="git-graph"/);
+  assert.match(html, /data-lucide="chevrons-left-right"/);
+  assert.doesNotMatch(html, /class="brand"/);
+});
+
+test('web/app.js: Lucide 集成与两侧折叠/目录操作函数', () => {
+  const js = readWeb('app.js');
+  assert.match(js, /createIcons/);
+  assert.match(js, /function refreshIcons\s*\(/);
+  assert.match(js, /function toggleSides\s*\(/);
+  assert.match(js, /sides-collapsed/);
+  assert.match(js, /function expandAllDirs\s*\(/);
+  assert.match(js, /function collapseAllDirs\s*\(/);
+  assert.match(js, /function locateCurrentDoc\s*\(/);
+});
+
+test('web/app.js: 变更导航为 chevron 左右 + 当前/总数（无变更 N/A）', () => {
+  const js = readWeb('app.js');
+  assert.match(js, /chevron-left/);
+  assert.match(js, /chevron-right/);
+  assert.match(js, /N\/A/);
+});
+
+test('web/app.css: 双侧折叠/目录操作/居中空态/历史下拉样式，TOC 无竖线', () => {
+  const css = readWeb('app.css');
+  assert.match(css, /body\.sides-collapsed/);
+  assert.match(css, /\.tree-action/);
+  assert.match(css, /\.sidebar-actions/);
+  assert.match(css, /\.panel-centered/);
+  assert.match(css, /\.history-menu/);
+  assert.doesNotMatch(css, /\.toc-list\s*\{[^}]*border-left/);
+});
+
+test('package.json: lucide 作为开发依赖入库', () => {
+  const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  assert.ok(pkg.devDependencies && pkg.devDependencies.lucide, 'devDependencies 应包含 lucide');
+});
