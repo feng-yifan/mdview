@@ -428,3 +428,17 @@ test('web/app.css: 含字体弹窗样式且静态站隐藏入口', () => {
   assert.match(css, /\.font-option\b/);
   assert.match(css, /body\.is-static #font-open/);
 });
+
+test('web/app.js: diff 导航单处变更不禁用（仅 0 处禁用）', () => {
+  const js = readWeb('app.js');
+  assert.match(js, /const disabled = total === 0;/);
+  assert.doesNotMatch(js, /total <= 1/);
+});
+
+test('web/app.js: diff 导航随滚动同步当前改动', () => {
+  const js = readWeb('app.js');
+  assert.match(js, /let activeDiffNav = null;/);
+  assert.match(js, /activeDiffNav = \{ sync \};/);
+  assert.match(js, /activeDiffNav\.sync\(\)/);
+  assert.match(js, /window\.innerHeight \* 0\.5/);
+});

@@ -53,6 +53,8 @@ let tocHeadings = [];
 /** id -> <a> */
 let tocLinkById = new Map();
 let tocScrollPending = false;
+/** 当前挂载中的 diff 变更导航（含滚动同步 sync）；无导航时为 null。 */
+let activeDiffNav = null;
 let themePreference = readThemePreference();
 let firstRouteWritten = false;
 let mermaidQueue = Promise.resolve();
@@ -1811,31 +1813,84 @@ function buildDiffNav(rootEl) {
   const updateCounter = () => {
     counter.textContent = total > 0 ? `${index + 1}/${total}` : "N/A";
   };
-  const goto = (nextIndex) => {
+
+  /** 设置当前项：切换高亮类并更新计数；scroll 为真时再把目标滚到视口中部。 */
+  let activeRendered = false;
+  const applyActive = (nextIndex, opts) => {
     if (!total) return;
-    index = ((nextIndex % total) + total) % total;
+    const doScroll = Boolean(opts && opts.scroll);
+    const next = ((nextIndex % total) + total) % total;
+    if (next === index && !doScroll && activeRendered) return;
+    index = next;
     anchors.forEach((a) => a.classList.remove("diff-change-active"));
     const target = anchors[index];
     if (target) {
       target.classList.add("diff-change-active");
-      if (target.scrollIntoView) target.scrollIntoView({ behavior: "smooth", block: "center" });
+      if (doScroll && target.scrollIntoView) {
+        target.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
     }
+    activeRendered = true;
     updateCounter();
   };
 
-  const disabled = total <= 1;
+  // 程序化平滑滚动的锁：滚动过程中 sync() 跳过，结束后再补一次同步，
+  // 避免「点击平滑滚动」与「滚动联动」互相打架导致计数乱跳。
+  let scrollLocked = false;
+  let scrollUnlockTimer = 0;
+  const unlockProgrammaticScroll = () => {
+    if (!scrollLocked) return;
+    scrollLocked = false;
+    if (scrollUnlockTimer) {
+      window.clearTimeout(scrollUnlockTimer);
+      scrollUnlockTimer = 0;
+    }
+    if ("onscrollend" in window) window.removeEventListener("scrollend", unlockProgrammaticScroll);
+    sync();
+  };
+  const lockProgrammaticScroll = () => {
+    scrollLocked = true;
+    if ("onscrollend" in window) {
+      window.addEventListener("scrollend", unlockProgrammaticScroll, { once: true });
+    }
+    if (scrollUnlockTimer) window.clearTimeout(scrollUnlockTimer);
+    scrollUnlockTimer = window.setTimeout(unlockProgrammaticScroll, 600);
+  };
+
+  /** 以视口中线为阅读线，按滚动位置同步当前项（只改高亮+计数，不滚动）。 */
+  const sync = () => {
+    if (!total || scrollLocked) return;
+    const line = window.innerHeight * 0.5;
+    let current = 0;
+    for (let i = 0; i < anchors.length; i += 1) {
+      const anchor = anchors[i];
+      if (anchor && anchor.getBoundingClientRect().top <= line) current = i;
+    }
+    applyActive(current, { scroll: false });
+  };
+
+  const goto = (nextIndex) => {
+    if (!total) return;
+    lockProgrammaticScroll();
+    applyActive(nextIndex, { scroll: true });
+  };
+
+  const disabled = total === 0;
   prev.disabled = disabled;
   next.disabled = disabled;
   prev.addEventListener("click", () => goto(index - 1));
   next.addEventListener("click", () => goto(index + 1));
 
+  activeDiffNav = { sync };
   updateCounter();
   nav.append(prev, counter, next);
+  window.requestAnimationFrame(() => sync());
   return nav;
 }
 
 /** 清空顶部工具条中的上下文插槽 #op-context。 */
 function clearOpContext() {
+  activeDiffNav = null;
   if (els.opPrimary) els.opPrimary.replaceChildren();
   if (els.opNav) els.opNav.replaceChildren();
   if (els.opContext) els.opContext.hidden = true;
@@ -1849,6 +1904,7 @@ function showOpContext() {
 /** 未提交变更 / 历史提交 diff 的变更导航都渲染进 header 的 #op-nav。 */
 function attachDiffNav(rootEl) {
   if (!els.opNav) return null;
+  activeDiffNav = null;
   els.opNav.replaceChildren();
   const nav = buildDiffNav(rootEl);
   if (nav) {
@@ -2199,6 +2255,7 @@ function renderCommitDiff(data) {
   const newHtml = typeof info.newHtml === "string" ? info.newHtml : "";
   if (!oldHtml && !newHtml) {
     panel.append(noticeEl("该次提交对此文件没有可显示的差异。"));
+    activeDiffNav = null;
     if (els.opNav) els.opNav.replaceChildren();
     renderToc([], "", els.docBody);
     return;
@@ -3261,11 +3318,13 @@ function bindEvents() {
     "scroll",
     () => {
       scheduleSaveCurrentScroll();
-      if (!tocHeadings.length || tocScrollPending) return;
+      if (tocScrollPending) return;
       tocScrollPending = true;
       window.requestAnimationFrame(() => {
         tocScrollPending = false;
-        updateActiveHeading();
+        if (tocHeadings.length) updateActiveHeading();
+        // diff/历史提交 diff 的变更导航随滚动联动（与 TOC 无关，始终触发）。
+        if (activeDiffNav) activeDiffNav.sync();
       });
     },
     { passive: true }
