@@ -59,6 +59,8 @@ let themePreference = readThemePreference();
 let firstRouteWritten = false;
 let mermaidQueue = Promise.resolve();
 let mermaidIdSeq = 0;
+/** 窗口尺寸变化后按新列宽重画 mermaid 的防抖定时器。 */
+let mermaidResizeTimer = null;
 /** 未提交 diff 的最近渲染快照（{ oldHtml, newHtml }），用于识别该文件是否刚被提交。 */
 let lastDiffSnapshot = null;
 /** diff 跟随轮询：定时器 id / 单飞标志 / 竞态令牌 / 待恢复的滚动位置。 */
@@ -2631,6 +2633,20 @@ function refreshMermaid() {
   return mermaidQueue;
 }
 
+/**
+ * 窗口尺寸变化后，按新的正文列宽重画 mermaid。轻量防抖（200ms），
+ * 且只在预览视图、当前文档存在 .mermaid 图时才触发，避免常驻高频开销。
+ */
+function scheduleMermaidReflow() {
+  if (mermaidResizeTimer) clearTimeout(mermaidResizeTimer);
+  mermaidResizeTimer = setTimeout(() => {
+    mermaidResizeTimer = null;
+    if (state.viewMode !== "preview") return;
+    if (!els.docBody || !els.docBody.querySelector(".mermaid")) return;
+    refreshMermaid();
+  }, 200);
+}
+
 async function renderMermaidNow() {
   const body = els.docBody;
   if (!body) return;
@@ -2641,13 +2657,21 @@ async function renderMermaidNow() {
   const mermaid = getMermaid();
   if (!mermaid) return; // 脚本尚未就绪，等待 window load 后再试
 
+  // 按正文阅读列宽自适应 flowchart。mermaid 12 对 flowchart 的默认是
+  // wrappingWidth:120 / minNodeWidth:120，会把长中文标签切成一堆短行、
+  // 节点被卡在 ~120px；这里用正文容器宽度推导换行宽度，标签只在真正
+  // 超过可用宽度时才换行，节点与边标签随之撑到内容宽度。
+  const bodyWidth = els.docBody && els.docBody.clientWidth ? els.docBody.clientWidth : 0;
+  const wrapWidth = bodyWidth > 0 ? Math.max(280, Math.min(1200, bodyWidth - 80)) : 420;
   mermaid.initialize({
     startOnLoad: false,
     securityLevel: "strict",
     theme: resolveTheme() === "dark" ? "dark" : "default",
     fontFamily: "inherit",
     // 解析失败时不要向页面注入报错图形，交给下面的降级处理。
-    suppressErrorRendering: true
+    suppressErrorRendering: true,
+    // 节点/边标签按列宽换行；useMaxWidth 保证窄屏时整体缩放不溢出。
+    flowchart: { wrappingWidth: wrapWidth, useMaxWidth: true }
   });
 
   for (const div of nodes) {
@@ -3540,6 +3564,7 @@ function boot() {
   window.addEventListener("resize", () => {
     applyStoredWidths();
     syncTopbarHeightVar();
+    scheduleMermaidReflow();
   });
 
   loadInfo({ initial: true }).catch(showFatal);

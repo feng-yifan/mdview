@@ -470,3 +470,34 @@ test('web/app.js: clearOpContext 内停止 diff 跟随轮询', () => {
   const js = readWeb('app.js');
   assert.match(js, /function clearOpContext\(\)\s*\{[\s\S]*?stopDiffFollowWatch\(\)/);
 });
+
+/* ---------- Mermaid flowchart 按正文列宽自适应 ---------- */
+
+test('web/app.js: mermaid 按正文列宽计算 flowchart wrappingWidth', () => {
+  const js = readWeb('app.js');
+  // 换行宽度由正文容器的 clientWidth 推导，且有上下限兜底（窄屏 280、宽屏封顶 1200）。
+  assert.match(js, /els\.docBody && els\.docBody\.clientWidth/);
+  assert.match(js, /Math\.max\(280, Math\.min\(1200, bodyWidth - 80\)\)/);
+  // 计算出的 wrapWidth 真正传入 flowchart 配置，并保留 useMaxWidth 以在窄屏整体缩放不溢出。
+  assert.match(
+    js,
+    /flowchart:\s*\{\s*wrappingWidth:\s*wrapWidth,\s*useMaxWidth:\s*true\s*\}/
+  );
+  // flowchart 配置里不硬编码 120（改用推导出的 wrapWidth）。
+  assert.doesNotMatch(js, /flowchart:\s*\{\s*wrappingWidth:\s*120\b/);
+});
+
+test('web/app.js: 窗口 resize 防抖后按新列宽重画 mermaid（仅预览且有图时）', () => {
+  const js = readWeb('app.js');
+  assert.match(js, /function scheduleMermaidReflow\s*\(/);
+  // 轻量防抖：先清旧定时器，200ms 后再重画。
+  assert.match(
+    js,
+    /function scheduleMermaidReflow\s*\(\)\s*\{[\s\S]*?clearTimeout\(mermaidResizeTimer\)[\s\S]*?\}, 200\);/
+  );
+  // 仅在预览视图且存在 .mermaid 图时才重画。
+  assert.match(js, /state\.viewMode !== "preview"\) return;/);
+  assert.match(js, /els\.docBody\.querySelector\("\.mermaid"\)/);
+  // resize 监听里接入防抖重画。
+  assert.match(js, /addEventListener\("resize"[\s\S]{0,200}?scheduleMermaidReflow\(\)/);
+});
